@@ -314,19 +314,19 @@ export function HeroSlider() {
           <button
             type="button"
             onClick={prevSlide}
-            className="hidden md:flex absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg bg-white/90 hover:bg-white text-[#023F2F] shadow-sm items-center justify-center z-20 cursor-pointer transition-all border border-gray-200"
+            className="flex absolute left-1.5 sm:left-3 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-[#023F2F] shadow-md items-center justify-center z-20 cursor-pointer transition-all active:scale-95 border border-gray-200/80 backdrop-blur-xs"
             aria-label="Previous slide"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
 
           <button
             type="button"
             onClick={nextSlide}
-            className="hidden md:flex absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg bg-white/90 hover:bg-white text-[#023F2F] shadow-sm items-center justify-center z-20 cursor-pointer transition-all border border-gray-200"
+            className="flex absolute right-1.5 sm:right-3 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/90 hover:bg-white text-[#023F2F] shadow-md items-center justify-center z-20 cursor-pointer transition-all active:scale-95 border border-gray-200/80 backdrop-blur-xs"
             aria-label="Next slide"
           >
-            <ChevronRight className="w-5 h-5" />
+            <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
 
           <div className="pb-2.5 flex items-center justify-center gap-1.5 relative z-20">

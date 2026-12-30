@@ -17,7 +17,6 @@ import {
   CheckCircle2,
   Heart,
   Ruler,
-  HelpCircle,
   X,
   Truck,
   RotateCcw,
@@ -296,9 +295,6 @@ export function ProductDetailClient({
   });
 
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
-  const [isAskQuestionOpen, setIsAskQuestionOpen] = useState(false);
-  const [questionText, setQuestionText] = useState("");
-  const [isSubmittingQuestion, setIsSubmittingQuestion] = useState(false);
 
   const [reviewsList, setReviewsList] = useState<ProductReview[]>(
     () => initialData?.product?.reviews || [],
@@ -550,26 +546,8 @@ export function ProductDetailClient({
     }
   };
 
-  const handleQuestionSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!questionText.trim() || isSubmittingQuestion) return;
-    setIsSubmittingQuestion(true);
-    try {
-      await axiosInstance.post(`/store/v1/products/${product.id}/questions`, {
-        question: questionText.trim(),
-      });
-      setQuestionText("");
-      setIsAskQuestionOpen(false);
-      showToast("আপনার প্রশ্ন পাঠানো হয়েছে! আমাদের টিম শীঘ্রই উত্তর দেবে।", "success");
-    } catch {
-      showToast("প্রশ্ন পাঠানো যায়নি", "error");
-    } finally {
-      setIsSubmittingQuestion(false);
-    }
-  };
-
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#141917] font-sans selection:bg-[#023F2F] selection:text-white w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-white text-[#141917] font-sans selection:bg-[#023F2F] selection:text-white w-full max-w-full overflow-x-clip">
       <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
       <MobileNav
         isOpen={isMobileMenuOpen}
@@ -1005,14 +983,6 @@ export function ProductDetailClient({
                     ? "Out of stock • Pre-order via WhatsApp"
                     : "In stock • Ready to ship"}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setIsAskQuestionOpen(true)}
-                  className="text-gray-600 hover:text-[#023F2F] inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <HelpCircle className="w-3.5 h-3.5 text-[#CD9D3B]" />
-                  <span>Ask a Question</span>
-                </button>
               </div>
               <div className="w-full h-2 rounded-md bg-gray-100 overflow-hidden">
                 <div className="h-full w-full striped-stock-bar rounded-md" />
@@ -1411,52 +1381,6 @@ export function ProductDetailClient({
               >
                 বুঝেছি
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Ask Question Modal */}
-      {isAskQuestionOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div
-            onClick={() => setIsAskQuestionOpen(false)}
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
-          />
-          <div className="flex min-h-full items-center justify-center p-4">
-            <div className="relative w-full max-w-md bg-white rounded-2xl p-6 shadow-2xl z-10 space-y-4">
-              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
-                <h3 className="text-sm font-bold text-[#023F2F]">
-                  প্রোডাক্ট সম্পর্কে প্রশ্ন করুন
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setIsAskQuestionOpen(false)}
-                  className="text-gray-400 hover:text-gray-800 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <form onSubmit={handleQuestionSubmit} className="space-y-3">
-                <textarea
-                  rows={3}
-                  required
-                  value={questionText}
-                  onChange={(e) => setQuestionText(e.target.value)}
-                  placeholder={`"${product.name}" সম্পর্কে আপনার প্রশ্ন লিখুন...`}
-                  className="w-full p-3 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-[#023F2F]"
-                />
-                <button
-                  type="submit"
-                  disabled={isSubmittingQuestion}
-                  className="w-full h-10 bg-[#023F2F] hover:bg-[#01291e] text-white text-xs font-bold rounded-lg cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
-                >
-                  {isSubmittingQuestion && (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  )}
-                  <span>প্রশ্ন পাঠান</span>
-                </button>
-              </form>
             </div>
           </div>
         </div>
