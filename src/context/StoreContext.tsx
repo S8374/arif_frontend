@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import { usePathname } from "next/navigation";
+import axios from "axios";
 import { axiosInstance, extractApiErrorMessage } from "@/lib/axios";
 import type { ServerPublicStoreData } from "@/lib/server-store-data";
 import {
@@ -117,7 +118,9 @@ export interface ToastNotification {
 interface StoreContextType extends BootstrapState {
   isBootstrapping: boolean;
   isSessionLoading: boolean;
+  sessionNetworkError: boolean;
   bootstrapError: string | null;
+  retrySession: () => Promise<void>;
   toast: ToastNotification | null;
   toastMessage: string | null;
   showToast: (msg: string, variant?: ToastVariant) => void;
@@ -209,6 +212,7 @@ export function StoreProvider({
   );
   const [isBootstrapping, setIsBootstrapping] = useState(!hasServerStore);
   const [isSessionLoading, setIsSessionLoading] = useState(true);
+  const [sessionNetworkError, setSessionNetworkError] = useState(false);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastNotification | null>(null);
   const [searchFilters, setSearchFilters] = useState<SearchFilterState>(
@@ -350,40 +354,64 @@ export function StoreProvider({
     }
   }, [applyDynamicTheme]);
 
+  const fetchSessionWithRetry = useCallback(async () => {
+    setSessionNetworkError(false);
+    setIsSessionLoading(true);
+    let lastWasAuthReject = false;
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await axiosInstance.get("/store/v1/session", {
+          timeout: 12000,
+        });
+        const session = res.data?.data;
+        if (session) {
+          setState((prev) => ({
+            ...prev,
+            cart: Array.isArray(session.cart) ? session.cart : [],
+            wishlist: Array.isArray(session.wishlist)
+              ? session.wishlist
+              : [],
+            orders: Array.isArray(session.orders) ? session.orders : [],
+            activities: Array.isArray(session.activities)
+              ? session.activities
+              : [],
+            user: session.user || null,
+            deviceId: session.deviceId || null,
+          }));
+        }
+        setSessionNetworkError(false);
+        setIsSessionLoading(false);
+        return;
+      } catch (err) {
+        if (
+          axios.isAxiosError(err) &&
+          (err.response?.status === 401 || err.response?.status === 403)
+        ) {
+          lastWasAuthReject = true;
+          break;
+        }
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+        }
+      }
+    }
+
+    if (!lastWasAuthReject) {
+      setSessionNetworkError(true);
+    }
+    setIsSessionLoading(false);
+  }, []);
+
   useEffect(() => {
     let active = true;
 
     if (hasServerStore) {
       applyDynamicTheme(state.siteConfig);
-      axiosInstance
-        .get("/store/v1/session")
-        .then((res) => {
-          if (!active) return;
-          const session = res.data?.data;
-          if (session) {
-            setState((prev) => ({
-              ...prev,
-              cart: Array.isArray(session.cart) ? session.cart : [],
-              wishlist: Array.isArray(session.wishlist)
-                ? session.wishlist
-                : [],
-              orders: Array.isArray(session.orders) ? session.orders : [],
-              activities: Array.isArray(session.activities)
-                ? session.activities
-                : [],
-              user: session.user || null,
-              deviceId: session.deviceId || null,
-            }));
-          }
-        })
-        .catch(() => {
-          // Keep SSR public catalog intact cleanly
-        })
-        .finally(() => {
-          if (active) {
-            setIsSessionLoading(false);
-          }
-        });
+      void (async () => {
+        if (!active) return;
+        await fetchSessionWithRetry();
+      })();
 
       return () => {
         active = false;
@@ -391,7 +419,7 @@ export function StoreProvider({
     }
 
     axiosInstance
-      .get("/store/v1/bootstrap")
+      .get("/store/v1/bootstrap", { timeout: 14000 })
       .then((res) => {
         if (!active) return;
         const data = res.data?.data;
@@ -402,6 +430,7 @@ export function StoreProvider({
           };
           applyDynamicTheme(nextSiteConfig);
           setBootstrapError(null);
+          setSessionNetworkError(false);
           setState({
             siteConfig: nextSiteConfig,
             navbarItems: Array.isArray(data.navbarItems)
@@ -424,6 +453,13 @@ export function StoreProvider({
       .catch((err) => {
         if (!active) return;
         setBootstrapError(extractApiErrorMessage(err));
+        if (
+          !axios.isAxiosError(err) ||
+          !err.response ||
+          err.response.status >= 500
+        ) {
+          setSessionNetworkError(true);
+        }
       })
       .finally(() => {
         if (active) {
@@ -503,7 +539,9 @@ export function StoreProvider({
         ...state,
         isBootstrapping,
         isSessionLoading,
+        sessionNetworkError,
         bootstrapError,
+        retrySession: fetchSessionWithRetry,
         toast,
         toastMessage: toast?.message ?? null,
         showToast,

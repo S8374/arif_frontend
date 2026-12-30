@@ -24,6 +24,7 @@ import { useStore } from "@/context/StoreContext";
 import { axiosInstance, extractApiErrorMessage } from "@/lib/axios";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { SiteConfig } from "@/types/ecommerce";
+import type { ServerSessionUser } from "@/lib/server-auth";
 import { AdminOverviewData } from "./adminTypes";
 import { AdminBrandingTab } from "./AdminBrandingTab";
 import { AdminLayoutTab } from "./AdminLayoutTab";
@@ -39,10 +40,24 @@ type AdminTabKey =
   | "branding"
   | "account";
 
-export function AdminDashboardClient() {
+export function AdminDashboardClient({
+  initialVerifiedUser = null,
+}: {
+  initialVerifiedUser?: ServerSessionUser | null;
+}) {
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuth();
-  const { isSessionLoading, refreshBootstrap, showToast } = useStore();
+  const {
+    isSessionLoading,
+    sessionNetworkError,
+    retrySession,
+    refreshBootstrap,
+    showToast,
+  } = useStore();
+  const effectiveRole = user?.role || initialVerifiedUser?.role;
+  const hasVerifiedIdentity = Boolean(
+    (isAuthenticated && user) || initialVerifiedUser,
+  );
 
   const [activeTab, setActiveTab] = useState<AdminTabKey>("overview");
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
@@ -68,7 +83,8 @@ export function AdminDashboardClient() {
   }, []);
 
   useEffect(() => {
-    if (isSessionLoading || !isAuthenticated || user?.role !== "admin") return;
+    if (isSessionLoading || !hasVerifiedIdentity || effectiveRole !== "admin")
+      return;
     let active = true;
     axiosInstance
       .get("/admin/v1/overview")
@@ -89,20 +105,26 @@ export function AdminDashboardClient() {
     return () => {
       active = false;
     };
-  }, [isSessionLoading, isAuthenticated, user?.role]);
+  }, [isSessionLoading, hasVerifiedIdentity, effectiveRole]);
 
   const isLoadingOverview =
     isRefreshingOverview ||
-    (!hasFetchedInitial && !isSessionLoading && user?.role === "admin");
+    (!hasFetchedInitial && !isSessionLoading && effectiveRole === "admin");
 
   useEffect(() => {
-    if (isSessionLoading) return;
-    if (!isAuthenticated || !user) {
+    if (isSessionLoading || sessionNetworkError) return;
+    if (!hasVerifiedIdentity) {
       router.replace("/login");
-    } else if (user.role !== "admin") {
+    } else if (effectiveRole !== "admin") {
       router.replace("/account");
     }
-  }, [isSessionLoading, isAuthenticated, user, router]);
+  }, [
+    isSessionLoading,
+    sessionNetworkError,
+    hasVerifiedIdentity,
+    effectiveRole,
+    router,
+  ]);
 
   const notifySuccess = (msg: string) => {
     showToast(msg, "success");
@@ -149,7 +171,7 @@ export function AdminDashboardClient() {
     }
   };
 
-  if (isSessionLoading || (user?.role === "admin" && isLoadingOverview && !overview)) {
+  if (isSessionLoading || (effectiveRole === "admin" && isLoadingOverview && !overview)) {
     return (
       <div className="min-h-screen bg-[#f5f7f6] p-6 animate-pulse space-y-6">
         <div className="h-16 bg-white rounded-2xl max-w-7xl mx-auto" />
@@ -163,7 +185,33 @@ export function AdminDashboardClient() {
     );
   }
 
-  if (!isAuthenticated || !user || user.role !== "admin") {
+  if (sessionNetworkError && !user) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#f7faf8] p-6 text-center">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-4">
+          <div className="w-14 h-14 rounded-2xl bg-[#eff6f3] text-[#023F2F] flex items-center justify-center mx-auto">
+            <RefreshCw className="w-7 h-7" />
+          </div>
+          <h1 className="font-display text-2xl font-bold text-[#023F2F]">
+            সার্ভারের সাথে পুনঃসংযোগ হচ্ছে
+          </h1>
+          <p className="text-xs text-gray-500 leading-relaxed">
+            আপনার অ্যাডমিন সেশন নিরাপদ আছে। নেটওয়ার্ক বা সার্ভার সাময়িকভাবে ব্যস্ত থাকায় তথ্য লোড করতে আবার চেষ্টা করুন।
+          </p>
+          <button
+            type="button"
+            onClick={() => void retrySession()}
+            className="w-full h-10 bg-[#023F2F] hover:bg-[#01291e] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry Connection</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!hasVerifiedIdentity || effectiveRole !== "admin") {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#f7faf8] p-6 text-center">
         <div className="max-w-md w-full bg-white rounded-2xl border border-gray-200 p-8 shadow-sm space-y-4">
@@ -476,6 +524,7 @@ export function AdminDashboardClient() {
             categories={overview.categories}
             products={overview.products}
             reviews={overview.reviews}
+            reviewInvites={overview.reviewInvites || []}
             onAction={handleAction}
           />
         )}

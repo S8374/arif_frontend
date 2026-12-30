@@ -1,7 +1,7 @@
 import React from "react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getServerSessionUser } from "@/lib/server-auth";
+import { resolveServerSessionResult } from "@/lib/server-auth";
 import { AccountDashboardClient } from "@/components/account/AccountDashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -13,12 +13,16 @@ export const metadata: Metadata = {
 };
 
 export default async function AccountPage() {
-  const user = await getServerSessionUser();
-  if (!user) {
+  const session = await resolveServerSessionResult();
+  if (session.status === "unauthorized") {
     redirect("/login");
   }
-  if (user.role === "admin") {
+  if (session.status === "authenticated" && session.user.role === "admin") {
     redirect("/admin");
   }
-  return <AccountDashboardClient />;
+  return (
+    <AccountDashboardClient
+      initialVerifiedUser={session.status === "authenticated" ? session.user : null}
+    />
+  );
 }

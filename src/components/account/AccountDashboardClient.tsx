@@ -33,6 +33,7 @@ import { Footer } from "@/components/layout/Footer";
 import { FloatingContact } from "@/components/layout/FloatingContact";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { OrderRecord, UserActivityItem } from "@/types/ecommerce";
+import type { ServerSessionUser } from "@/lib/server-auth";
 
 type DashboardTab = "overview" | "activity" | "orders" | "settings";
 
@@ -45,7 +46,11 @@ const STATUS_STYLE: Record<OrderRecord["status"], { label: string; cls: string }
   cancelled: { label: "Cancelled", cls: "bg-red-100 text-red-700" },
 };
 
-export function AccountDashboardClient() {
+export function AccountDashboardClient({
+  initialVerifiedUser = null,
+}: {
+  initialVerifiedUser?: ServerSessionUser | null;
+}) {
   const router = useRouter();
   const { user, isAuthenticated, updateAccountSecurity, logout } = useAuth();
   const { wishlist, setIsWishlistOpen } = useCart();
@@ -53,9 +58,15 @@ export function AccountDashboardClient() {
     orders,
     activities,
     isSessionLoading,
+    sessionNetworkError,
+    retrySession,
     refreshBootstrap,
     showToast,
   } = useStore();
+  const effectiveRole = user?.role || initialVerifiedUser?.role;
+  const hasVerifiedIdentity = Boolean(
+    (isAuthenticated && user) || initialVerifiedUser,
+  );
 
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -182,13 +193,19 @@ export function AccountDashboardClient() {
   };
 
   useEffect(() => {
-    if (isSessionLoading) return;
-    if (!isAuthenticated || !user) {
+    if (isSessionLoading || sessionNetworkError) return;
+    if (!hasVerifiedIdentity) {
       router.replace("/login");
-    } else if (user.role === "admin") {
+    } else if (effectiveRole === "admin") {
       router.replace("/admin");
     }
-  }, [isSessionLoading, isAuthenticated, user, router]);
+  }, [
+    isSessionLoading,
+    sessionNetworkError,
+    hasVerifiedIdentity,
+    effectiveRole,
+    router,
+  ]);
 
   if (isSessionLoading) {
     return (
@@ -199,6 +216,33 @@ export function AccountDashboardClient() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-3 h-64 rounded-2xl bg-gray-200" />
             <div className="lg:col-span-9 h-80 rounded-2xl bg-gray-200" />
+          </div>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (sessionNetworkError && !user) {
+    return (
+      <div className="min-h-screen flex flex-col bg-[#f7faf8] text-[#141917]">
+        <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white rounded-2xl border border-gray-200 p-8 shadow-sm text-center space-y-4">
+            <h2 className="font-display text-2xl font-bold text-[#023F2F]">
+              অ্যাকাউন্ট সেশন লোড হচ্ছে
+            </h2>
+            <p className="text-xs text-gray-500">
+              আপনার সেশন সংরক্ষিত রয়েছে। পুনরায় সংযোগ করতে নিচের বাটনে ক্লিক করুন।
+            </p>
+            <button
+              type="button"
+              onClick={() => void retrySession()}
+              className="h-10 px-6 bg-[#023F2F] text-white text-xs font-bold rounded-xl inline-flex items-center gap-2 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry Session</span>
+            </button>
           </div>
         </div>
         <Footer />

@@ -20,6 +20,10 @@ import {
   Tags,
   Layers,
   ListChecks,
+  Link2,
+  Copy,
+  Clock,
+  Share2,
 } from "lucide-react";
 import {
   CategoryItem,
@@ -28,6 +32,7 @@ import {
   ProductPackageOption,
 } from "@/types/ecommerce";
 import {
+  AdminReviewInviteRecord,
   AdminReviewRecord,
   uploadAdminImageBatch,
   uploadAdminImageFile,
@@ -37,6 +42,7 @@ interface AdminCatalogTabProps {
   categories: CategoryItem[];
   products: Product[];
   reviews: AdminReviewRecord[];
+  reviewInvites?: AdminReviewInviteRecord[];
   onAction: (
     method: "post" | "patch" | "delete",
     url: string,
@@ -49,9 +55,28 @@ export function AdminCatalogTab({
   categories,
   products,
   reviews,
+  reviewInvites = [],
   onAction,
 }: AdminCatalogTabProps) {
   const [busy, setBusy] = useState(false);
+
+  // Admin Review Invite Generator state
+  const [inviteProductId, setInviteProductId] = useState<string>(
+    products[0]?.id || "",
+  );
+  const [inviteCustomerName, setInviteCustomerName] = useState("");
+  const [inviteCustomerPhone, setInviteCustomerPhone] = useState("");
+  const [inviteNote, setInviteNote] = useState("");
+  const [inviteExpiryHours, setInviteExpiryHours] = useState<number>(24);
+  const [inviteMaxUses, setInviteMaxUses] = useState<number>(1);
+  const [isGeneratingInvite, setIsGeneratingInvite] = useState(false);
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  React.useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Admin Review Manager state
   const [reviewProductId, setReviewProductId] = useState<string>(
@@ -449,6 +474,53 @@ export function AdminCatalogTab({
       }
     } finally {
       setIsSubmittingReview(false);
+    }
+  };
+
+  const handleGenerateInvite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetPid = inviteProductId || products[0]?.id;
+    if (!targetPid) return;
+    setIsGeneratingInvite(true);
+    try {
+      const ok = await onAction(
+        "post",
+        "/admin/v1/review-invites",
+        {
+          productId: targetPid,
+          customerName: inviteCustomerName.trim() || null,
+          customerPhone: inviteCustomerPhone.trim() || null,
+          note: inviteNote.trim() || null,
+          expiresInHours: Number(inviteExpiryHours) || 24,
+          maxUses: Number(inviteMaxUses) || 1,
+        },
+        "কাস্টমারের জন্য এক্সপায়ারিং রিভিউ লিংক তৈরি হয়েছে!",
+      );
+      if (ok) {
+        setInviteCustomerName("");
+        setInviteCustomerPhone("");
+        setInviteNote("");
+      }
+    } finally {
+      setIsGeneratingInvite(false);
+    }
+  };
+
+  const getInviteFullUrl = (token: string) => {
+    if (typeof window !== "undefined") {
+      return `${window.location.origin}/review/${token}`;
+    }
+    return `/review/${token}`;
+  };
+
+  const copyInviteLink = async (token: string) => {
+    const url = getInviteFullUrl(token);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedToken(token);
+      setTimeout(() => setCopiedToken((prev) => (prev === token ? null : prev)), 2500);
+    } catch {
+      window.prompt("কপি করতে Ctrl+C চাপুন:", url);
     }
   };
 
@@ -1483,26 +1555,268 @@ export function AdminCatalogTab({
         </div>
       </div>
 
-      {/* 3. ADMIN PRODUCT REVIEWS CONTROL (ADD / MANAGE REVIEWS FOR ANY PRODUCT) */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs space-y-5">
+      {/* 3. CUSTOMER REVIEW INVITE LINKS + ADMIN DIRECT REVIEWS CONTROL */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
           <div className="flex items-center gap-2.5">
-            <MessageSquarePlus className="w-5 h-5 text-[#023F2F]" />
+            <Link2 className="w-5 h-5 text-[#023F2F]" />
             <div>
               <h3 className="text-base font-bold text-gray-900">
-                Product Reviews Control ({reviews.length})
+                Verified Customer Review Links ({reviewInvites.length}) &amp; Admin Reviews ({reviews.length})
               </h3>
               <p className="text-xs text-gray-500">
-                যেকোনো প্রোডাক্টের জন্য অ্যাডমিন থেকে সরাসরি রিভিউ যুক্ত বা পরিচালনা করুন
+                কাস্টমারদের জন্য মেয়াদসহ রিভিউ লিংক জেনারেট করুন (মেয়াদ শেষে অটো-লিংক কাজ করবে না) অথবা নিজে যেকোনো প্রোডাক্টে রিভিউ দিন
               </p>
             </div>
           </div>
         </div>
 
+        {/* 3A. Expiring Customer Review Invite Link Generator */}
+        <form
+          onSubmit={handleGenerateInvite}
+          className="p-4 rounded-xl bg-[#f4f8f6] border border-[#023F2F]/20 space-y-3 text-xs"
+        >
+          <p className="font-bold text-[#023F2F] flex items-center gap-1.5 text-[13px]">
+            <Clock className="w-4 h-4 text-[#CD9D3B]" />
+            <span>Generate Expiring Customer Review Link</span>
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-gray-700 mb-1">
+                Target Product *
+              </label>
+              <select
+                required
+                value={inviteProductId || products[0]?.id || ""}
+                onChange={(e) => setInviteProductId(e.target.value)}
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold text-[#023F2F]"
+              >
+                {products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} — Tk {p.price}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Link Expiry Duration *
+              </label>
+              <select
+                value={inviteExpiryHours}
+                onChange={(e) => setInviteExpiryHours(Number(e.target.value))}
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold"
+              >
+                <option value={1}>1 Hour (১ ঘণ্টা)</option>
+                <option value={6}>6 Hours (৬ ঘণ্টা)</option>
+                <option value={24}>24 Hours / 1 Day (১ দিন)</option>
+                <option value={72}>3 Days (৩ দিন)</option>
+                <option value={168}>7 Days (৭ দিন)</option>
+                <option value={720}>30 Days (৩০ দিন)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Max Reviews Allowed
+              </label>
+              <select
+                value={inviteMaxUses}
+                onChange={(e) => setInviteMaxUses(Number(e.target.value))}
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold"
+              >
+                <option value={1}>1 Time (Single Customer)</option>
+                <option value={3}>3 Uses</option>
+                <option value={5}>5 Uses</option>
+                <option value={25}>25 Uses</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Customer Name (Optional)
+              </label>
+              <input
+                type="text"
+                value={inviteCustomerName}
+                onChange={(e) => setInviteCustomerName(e.target.value)}
+                placeholder="যেমন: ফারিয়া আক্তার"
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Customer Phone / WhatsApp
+              </label>
+              <input
+                type="text"
+                value={inviteCustomerPhone}
+                onChange={(e) => setInviteCustomerPhone(e.target.value)}
+                placeholder="01XXXXXXXXX"
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Order / Internal Note
+              </label>
+              <input
+                type="text"
+                value={inviteNote}
+                onChange={(e) => setInviteNote(e.target.value)}
+                placeholder="Order # বা নোট"
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={isGeneratingInvite || products.length === 0}
+              className="h-9 px-4 bg-[#023F2F] hover:bg-[#01291e] text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {isGeneratingInvite ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Link2 className="w-3.5 h-3.5 text-[#CD9D3B]" />
+              )}
+              <span>Generate Link</span>
+            </button>
+          </div>
+        </form>
+
+        {/* Active & Historical Review Invite Links */}
+        {reviewInvites.length > 0 && (
+          <div className="space-y-2 max-h-72 overflow-y-auto text-xs">
+            {reviewInvites.map((inv) => {
+              const isExpired = new Date(inv.expiresAt).getTime() <= nowMs;
+              const isUsedUp = inv.usedCount >= inv.maxUses;
+              const statusBadge = inv.isRevoked
+                ? { text: "Revoked", cls: "bg-gray-100 text-gray-600" }
+                : isUsedUp
+                  ? { text: "Completed", cls: "bg-blue-50 text-blue-700" }
+                  : isExpired
+                    ? { text: "Expired", cls: "bg-red-50 text-red-600" }
+                    : { text: "Active", cls: "bg-[#eff6f3] text-[#023F2F]" };
+
+              const fullUrl = getInviteFullUrl(inv.token);
+              const waPhone = (inv.customerPhone || "").replace(/[^0-9]/g, "");
+              const waText = encodeURIComponent(
+                `আসসালামু আলাইকুম${inv.customerName ? ` ${inv.customerName}` : ""}, "${inv.product?.name || "SMRI Atelier"}" প্রোডাক্টটি সম্পর্কে আপনার মূল্যবান রিভিউ দিতে নিচের লিংকে ক্লিক করুন:\n${fullUrl}`,
+              );
+
+              return (
+                <div
+                  key={inv.id}
+                  className="p-3 rounded-xl border border-gray-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${statusBadge.cls}`}>
+                        {statusBadge.text}
+                      </span>
+                      <span className="font-bold text-gray-900 truncate">
+                        {inv.product?.name || "Product"}
+                      </span>
+                      {inv.customerName && (
+                        <span className="text-gray-600">• {inv.customerName}</span>
+                      )}
+                      {inv.note && (
+                        <span className="text-gray-400">({inv.note})</span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-[11px] text-gray-500">
+                      <span className="font-mono text-[#023F2F] truncate max-w-[260px]">
+                        /review/{inv.token}
+                      </span>
+                      <span>
+                        Used: <strong>{inv.usedCount}/{inv.maxUses}</strong>
+                      </span>
+                      <span>
+                        Expires:{" "}
+                        {new Date(inv.expiresAt).toLocaleString("en-GB", {
+                          day: "numeric",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void copyInviteLink(inv.token)}
+                      className="h-8 px-2.5 rounded-lg bg-[#eff6f3] hover:bg-[#023F2F] text-[#023F2F] hover:text-white font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>{copiedToken === inv.token ? "Copied!" : "Copy"}</span>
+                    </button>
+
+                    <a
+                      href={`https://wa.me/${waPhone}?text=${waText}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="h-8 px-2.5 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366] text-[#0f7a38] hover:text-white font-bold inline-flex items-center gap-1 transition-colors"
+                    >
+                      <Share2 className="w-3 h-3" />
+                      <span>WhatsApp</span>
+                    </a>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onAction(
+                          "patch",
+                          `/admin/v1/review-invites/${inv.id}/revoke`,
+                          {},
+                          inv.isRevoked
+                            ? "রিভিউ লিংক পুনরায় সক্রিয় হয়েছে"
+                            : "রিভিউ লিংক নিষ্ক্রিয় করা হয়েছে",
+                        )
+                      }
+                      className="h-8 px-2.5 rounded-lg border border-gray-200 hover:bg-gray-100 text-gray-700 font-semibold cursor-pointer"
+                    >
+                      {inv.isRevoked ? "Activate" : "Disable"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void onAction(
+                          "delete",
+                          `/admin/v1/review-invites/${inv.id}`,
+                          undefined,
+                          "রিভিউ লিংকটি মুছে ফেলা হয়েছে",
+                        )
+                      }
+                      className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg cursor-pointer"
+                      title="Delete Link"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* 3B. Admin Direct Review Manager */}
         <form
           onSubmit={handleAddAdminReview}
           className="p-4 rounded-xl bg-[#f9fbfa] border border-gray-200 space-y-3 text-xs"
         >
+          <p className="font-bold text-gray-900 flex items-center gap-1.5 text-[13px]">
+            <MessageSquarePlus className="w-4 h-4 text-[#023F2F]" />
+            <span>Admin Direct Add Product Review</span>
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="sm:col-span-2">
               <label className="block font-bold text-gray-700 mb-1">

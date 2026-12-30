@@ -60,6 +60,21 @@ export interface AdminReviewRecord {
   product?: { id: string; name: string; slug: string; image: string };
 }
 
+export interface AdminReviewInviteRecord {
+  id: string;
+  token: string;
+  productId: string;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  note?: string | null;
+  maxUses: number;
+  usedCount: number;
+  isRevoked: boolean;
+  expiresAt: string;
+  createdAt: string;
+  product?: { id: string; name: string; slug: string; image: string };
+}
+
 export interface AdminOverviewData {
   stats: {
     totalOrders: number;
@@ -85,6 +100,7 @@ export interface AdminOverviewData {
   users: AdminUserRecord[];
   questions: AdminQuestionRecord[];
   reviews: AdminReviewRecord[];
+  reviewInvites: AdminReviewInviteRecord[];
   recentActivities: Array<
     UserActivityItem & {
       user?: {
