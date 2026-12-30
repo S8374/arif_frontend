@@ -1,0 +1,1333 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  Menu,
+  Megaphone,
+  Images,
+  LayoutTemplate,
+  Plus,
+  Trash2,
+  Eye,
+  EyeOff,
+  Loader2,
+  Upload,
+  Edit3,
+  X,
+  Image as ImageIcon,
+  Type,
+} from "lucide-react";
+import {
+  CategoryItem,
+  HomeSection,
+  MarqueeItem,
+  NavbarItem,
+  Product,
+  SiteConfig,
+  SlideItem,
+} from "@/types/ecommerce";
+import { readImageFileAsDataUrl } from "./adminTypes";
+
+interface AdminLayoutTabProps {
+  siteConfig: SiteConfig;
+  navbarItems: NavbarItem[];
+  marquees: MarqueeItem[];
+  heroSlides: SlideItem[];
+  sections: HomeSection[];
+  categories: CategoryItem[];
+  products: Product[];
+  onSaveSiteConfig: (patch: Partial<SiteConfig>) => Promise<void>;
+  onAction: (
+    method: "post" | "patch" | "delete",
+    url: string,
+    body?: Record<string, unknown>,
+    successMsg?: string,
+  ) => Promise<boolean>;
+}
+
+export function AdminLayoutTab({
+  siteConfig,
+  navbarItems,
+  marquees,
+  heroSlides,
+  sections,
+  categories,
+  products,
+  onSaveSiteConfig,
+  onAction,
+}: AdminLayoutTabProps) {
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  // Navbar form
+  const [navLabel, setNavLabel] = useState("");
+  const [navLinkMode, setNavLinkMode] = useState<"targeted" | "manual">(
+    "targeted",
+  );
+  const [navHref, setNavHref] = useState(
+    sections[0] ? `/#${sections[0].key}` : "/#new-arrivals",
+  );
+  const [navParentId, setNavParentId] = useState<string>("");
+  const [navOrder, setNavOrder] = useState(10);
+
+  // Marquee form
+  const [marqueeText, setMarqueeText] = useState("");
+  const [marqueeOrder, setMarqueeOrder] = useState(10);
+
+  // Section form
+  const [secTitle, setSecTitle] = useState("");
+  const [secSubtitle, setSecSubtitle] = useState("");
+  const [secFilterType, setSecFilterType] =
+    useState<HomeSection["filterType"]>("category");
+  const [secCategorySlug, setSecCategorySlug] = useState("");
+  const [secLimit, setSecLimit] = useState(8);
+  const [secOrder, setSecOrder] = useState(10);
+
+  // Hero slide form (supports both "split_text" and "image_only" modes + Edit existing)
+  const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
+  const [slideLayoutMode, setSlideLayoutMode] = useState<
+    "split_text" | "image_only"
+  >("split_text");
+  const [slideTitle, setSlideTitle] = useState("");
+  const [slideBadge, setSlideBadge] = useState("ফ্ল্যাট");
+  const [slideDiscount, setSlideDiscount] = useState("৩০০");
+  const [slideSubtitle, setSlideSubtitle] = useState("টাকা ছাড়");
+  const [slideDurationBadge, setSlideDurationBadge] =
+    useState("মাত্র ২৪ ঘণ্টার জন্য!");
+  const [slideDesc, setSlideDesc] = useState("");
+  const [slideTargetPreset, setSlideTargetPreset] = useState<string>(
+    sections[0] ? `/#${sections[0].key}` : "/#new-arrivals",
+  );
+  const [slideBtnText, setSlideBtnText] = useState(
+    sections[0] ? `Shop ${sections[0].title}` : "Shop Collection",
+  );
+  const [slideBtnLink, setSlideBtnLink] = useState(
+    sections[0] ? `/#${sections[0].key}` : "/#new-arrivals",
+  );
+  const [slideImgUrl, setSlideImgUrl] = useState("");
+  const [slideExtraImages, setSlideExtraImages] = useState("");
+  const [slideOrder, setSlideOrder] = useState(5);
+
+  const sectionOptions = [
+    {
+      href: "/shop",
+      label: "All Products Catalog Page",
+      autoBtn: "Shop All Products",
+    },
+    ...sections.map((s) => ({
+      href: `/#${s.key}`,
+      label: s.title,
+      autoBtn: `Shop ${s.title}`,
+    })),
+  ];
+  const categoryOptions = categories.map((c) => ({
+    href: `/#cat-${c.slug}`,
+    label: c.name,
+    autoBtn: `Shop ${c.name}`,
+  }));
+  const productOptions = products
+    .filter((p) => p.isActive !== false)
+    .map((p) => ({
+      href: `/product/${p.slug || p.id}`,
+      label: p.name,
+      autoBtn: `Shop ${p.name.split(" ").slice(0, 3).join(" ")}`,
+    }));
+
+  const destinationOptions = [
+    ...sectionOptions,
+    ...categoryOptions,
+    ...productOptions,
+  ];
+
+  const handleSelectDestination = (val: string) => {
+    setSlideTargetPreset(val);
+    if (val === "__custom__") return;
+    setSlideBtnLink(val);
+    const matched = destinationOptions.find((opt) => opt.href === val);
+    if (matched) {
+      setSlideBtnText(matched.autoBtn);
+    }
+  };
+
+  const resetHeroForm = () => {
+    setEditingSlideId(null);
+    setSlideLayoutMode("split_text");
+    setSlideTitle("");
+    setSlideBadge("ফ্ল্যাট");
+    setSlideDiscount("৩০০");
+    setSlideSubtitle("টাকা ছাড়");
+    setSlideDurationBadge("মাত্র ২৪ ঘণ্টার জন্য!");
+    setSlideDesc("");
+    const defOpt = destinationOptions[0];
+    setSlideTargetPreset(defOpt?.href || "/#new-arrivals");
+    setSlideBtnLink(defOpt?.href || "/#new-arrivals");
+    setSlideBtnText(defOpt?.autoBtn || "Shop Collection");
+    setSlideImgUrl("");
+    setSlideExtraImages("");
+    setSlideOrder(5);
+  };
+
+  const openEditHeroSlide = (s: SlideItem) => {
+    setEditingSlideId(s.id);
+    setSlideLayoutMode(
+      s.layoutMode === "image_only" ? "image_only" : "split_text",
+    );
+    setSlideTitle(s.title || "");
+    setSlideBadge(s.badge || "");
+    setSlideDiscount(s.discountHighlight || "");
+    setSlideSubtitle(s.subtitle || "");
+    setSlideDurationBadge(s.durationBadge || "");
+    setSlideDesc(s.description || "");
+    const link = s.buttonLink || "/#new-arrivals";
+    const matched = destinationOptions.find((opt) => opt.href === link);
+    setSlideTargetPreset(matched ? matched.href : "__custom__");
+    setSlideBtnLink(link);
+    setSlideBtnText(s.buttonText || matched?.autoBtn || "Shop Collection");
+    setSlideImgUrl(s.imageUrl || s.image || "");
+    const extras = (s.showcaseImages || []).slice(1).join(", ");
+    setSlideExtraImages(extras);
+    setSlideOrder(s.sortOrder ?? 0);
+  };
+
+  const runBusy = async (key: string, fn: () => Promise<void>) => {
+    setBusyKey(key);
+    try {
+      await fn();
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleAddNav = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!navLabel.trim() || !navHref.trim()) return;
+    await runBusy("add-nav", async () => {
+      const ok = await onAction(
+        "post",
+        "/admin/v1/navbar",
+        {
+          label: navLabel.trim(),
+          href: navHref.trim(),
+          parentId: navParentId || null,
+          sortOrder: Number(navOrder) || 0,
+          isVisible: true,
+        },
+        "নেভবার মেনু যুক্ত হয়েছে",
+      );
+      if (ok) {
+        setNavLabel("");
+        setNavParentId("");
+      }
+    });
+  };
+
+  const handleAddMarquee = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!marqueeText.trim()) return;
+    await runBusy("add-marquee", async () => {
+      const ok = await onAction(
+        "post",
+        "/admin/v1/marquees",
+        {
+          text: marqueeText.trim(),
+          sortOrder: Number(marqueeOrder) || 0,
+          isActive: true,
+        },
+        "নতুন মার্কি ঘোষণা যুক্ত হয়েছে",
+      );
+      if (ok) setMarqueeText("");
+    });
+  };
+
+  const handleAddSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!secTitle.trim()) return;
+    await runBusy("add-sec", async () => {
+      const ok = await onAction(
+        "post",
+        "/admin/v1/sections",
+        {
+          title: secTitle.trim(),
+          subtitle: secSubtitle.trim() || null,
+          filterType: secFilterType,
+          filterCategorySlug:
+            secFilterType === "category"
+              ? secCategorySlug || categories[0]?.slug || null
+              : null,
+          initialLimit: Number(secLimit) || 8,
+          sortOrder: Number(secOrder) || 0,
+          isVisible: true,
+        },
+        "নতুন হোমপেজ সেকশন তৈরি হয়েছে",
+      );
+      if (ok) {
+        setSecTitle("");
+        setSecSubtitle("");
+      }
+    });
+  };
+
+  const handleAddHeroSlide = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slideImgUrl.trim()) return;
+    if (slideLayoutMode === "split_text" && !slideTitle.trim()) return;
+
+    await runBusy("add-slide", async () => {
+      const extraImgs = slideExtraImages
+        .split(",")
+        .map((u) => u.trim())
+        .filter(Boolean);
+      const showcaseImages =
+        slideLayoutMode === "image_only"
+          ? [slideImgUrl.trim()]
+          : [slideImgUrl.trim(), ...extraImgs];
+
+      const payload = {
+        layoutMode: slideLayoutMode,
+        title: slideTitle.trim(),
+        badge: slideLayoutMode === "image_only" ? null : slideBadge.trim() || null,
+        discountHighlight:
+          slideLayoutMode === "image_only"
+            ? null
+            : slideDiscount.trim() || null,
+        subtitle: slideLayoutMode === "image_only" ? "" : slideSubtitle.trim(),
+        durationBadge:
+          slideLayoutMode === "image_only"
+            ? null
+            : slideDurationBadge.trim() || null,
+        description: slideLayoutMode === "image_only" ? "" : slideDesc.trim(),
+        buttonText: slideBtnText.trim() || "Shop Collection",
+        buttonLink: slideBtnLink.trim() || "/#new-arrivals",
+        imageUrl: slideImgUrl.trim(),
+        showcaseImages,
+        sortOrder: Number(slideOrder) || 0,
+        isActive: true,
+      };
+
+      const ok = editingSlideId
+        ? await onAction(
+            "patch",
+            `/admin/v1/hero-slides/${editingSlideId}`,
+            payload,
+            "হিরো ব্যানার স্লাইড আপডেট হয়েছে",
+          )
+        : await onAction(
+            "post",
+            "/admin/v1/hero-slides",
+            payload,
+            "নতুন হিরো ব্যানার স্লাইড যুক্ত হয়েছে",
+          );
+      if (ok) {
+        resetHeroForm();
+      }
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* 1. NAVBAR & SUB-NAVBAR EDITOR */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex items-center gap-2.5 border-b border-gray-100 pb-3">
+          <Menu className="w-5 h-5 text-[#023F2F]" />
+          <div>
+            <h3 className="text-base font-bold text-gray-900">
+              Navbar &amp; Sub-Navbar Menu Control
+            </h3>
+            <p className="text-xs text-gray-500">
+              নতুন মেইন নেভবার অথবা যেকোনো নেভবারের ভেতরে নতুন সাব-নেভবার ড্রপডাউন লিংক যোগ বা এডিট করুন
+            </p>
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleAddNav}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4 rounded-xl bg-[#f9fbfa] border border-gray-200/80 text-xs items-end"
+        >
+          <div>
+            <label className="block font-bold text-gray-700 mb-1">
+              Menu Type (Parent)
+            </label>
+            <select
+              value={navParentId}
+              onChange={(e) => setNavParentId(e.target.value)}
+              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+            >
+              <option value="">Top-Level Navbar Item</option>
+              {navbarItems.map((nav) => (
+                <option key={nav.id} value={nav.id}>
+                  Sub-Nav inside: {nav.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block font-bold text-gray-700 mb-1">
+              Label *
+            </label>
+            <input
+              type="text"
+              required
+              value={navLabel}
+              onChange={(e) => setNavLabel(e.target.value)}
+              placeholder="e.g. Eid Collection"
+              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="font-bold text-gray-700">
+                Link Destination Type *
+              </label>
+              <div className="inline-flex rounded-md bg-gray-100 p-0.5 border border-gray-200 text-[10px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNavLinkMode("targeted");
+                    const matched = destinationOptions.find(
+                      (o) => o.href === navHref,
+                    );
+                    const nextOpt = matched || destinationOptions[0];
+                    if (nextOpt) {
+                      setNavHref(nextOpt.href);
+                      if (!navLabel.trim()) setNavLabel(nextOpt.label);
+                    }
+                  }}
+                  className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                    navLinkMode === "targeted"
+                      ? "bg-[#023F2F] text-white"
+                      : "text-gray-600"
+                  }`}
+                >
+                  Targeted Link
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNavLinkMode("manual")}
+                  className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                    navLinkMode === "manual"
+                      ? "bg-[#023F2F] text-white"
+                      : "text-gray-600"
+                  }`}
+                >
+                  Manual Entry
+                </button>
+              </div>
+            </div>
+
+            {navLinkMode === "targeted" ? (
+              <div className="flex items-center gap-2">
+                <select
+                  value={
+                    destinationOptions.some((o) => o.href === navHref)
+                      ? navHref
+                      : destinationOptions[0]?.href || ""
+                  }
+                  onChange={(e) => {
+                    const href = e.target.value;
+                    setNavHref(href);
+                    const matched = destinationOptions.find(
+                      (o) => o.href === href,
+                    );
+                    if (
+                      matched &&
+                      (!navLabel.trim() ||
+                        destinationOptions.some((o) => o.label === navLabel.trim()))
+                    ) {
+                      setNavLabel(matched.label);
+                    }
+                  }}
+                  className="flex-1 h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold text-[#023F2F]"
+                >
+                  {sectionOptions.length > 0 && (
+                    <optgroup label="Homepage Sections">
+                      {sectionOptions.map((opt) => (
+                        <option key={opt.href} value={opt.href}>
+                          Section: {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {categoryOptions.length > 0 && (
+                    <optgroup label="Categories">
+                      {categoryOptions.map((opt) => (
+                        <option key={opt.href} value={opt.href}>
+                          Category: {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {productOptions.length > 0 && (
+                    <optgroup label="Products">
+                      {productOptions.map((opt) => (
+                        <option key={opt.href} value={opt.href}>
+                          Product: {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+                <span className="hidden md:inline-flex items-center h-9 px-2.5 rounded-lg bg-[#eff6f3] border border-[#023F2F]/15 font-mono text-[11px] text-[#023F2F] max-w-[160px] truncate">
+                  {navHref}
+                </span>
+              </div>
+            ) : (
+              <input
+                type="text"
+                required
+                value={navHref}
+                onChange={(e) => setNavHref(e.target.value)}
+                placeholder="/#new-arrivals অথবা /product/slug অথবা https://..."
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-mono text-[11px]"
+              />
+            )}
+          </div>
+
+          <div>
+            <label className="block font-bold text-gray-700 mb-1">
+              Sort Order
+            </label>
+            <input
+              type="number"
+              value={navOrder}
+              onChange={(e) => setNavOrder(Number(e.target.value) || 0)}
+              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={busyKey === "add-nav"}
+            className="h-9 px-4 bg-[#023F2F] hover:bg-[#01291e] text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            {busyKey === "add-nav" ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
+            )}
+            <span>Add Menu</span>
+          </button>
+        </form>
+
+        <div className="space-y-3">
+          {navbarItems.map((nav) => (
+            <div
+              key={nav.id}
+              className="border border-gray-200 rounded-xl p-3.5 space-y-2.5 bg-white"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 text-xs">
+                  <span className="px-2 py-0.5 rounded bg-[#eff6f3] text-[#023F2F] font-bold">
+                    #{nav.sortOrder}
+                  </span>
+                  <span className="font-bold text-gray-900 text-sm">
+                    {nav.label}
+                  </span>
+                  <span className="text-gray-400 font-mono text-[11px]">
+                    {nav.href}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void onAction(
+                        "patch",
+                        `/admin/v1/navbar/${nav.id}`,
+                        { isVisible: !nav.isVisible },
+                        "নেভবার ভিজিবিলিটি আপডেট হয়েছে",
+                      )
+                    }
+                    className={`h-8 px-2.5 rounded-lg border font-semibold flex items-center gap-1 cursor-pointer ${
+                      nav.isVisible
+                        ? "border-emerald-200 bg-emerald-50 text-[#023F2F]"
+                        : "border-gray-200 bg-gray-100 text-gray-500"
+                    }`}
+                  >
+                    {nav.isVisible ? (
+                      <Eye className="w-3.5 h-3.5" />
+                    ) : (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    )}
+                    <span>{nav.isVisible ? "Visible" : "Hidden"}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void onAction(
+                        "delete",
+                        `/admin/v1/navbar/${nav.id}`,
+                        undefined,
+                        "নেভবার মুছে ফেলা হয়েছে",
+                      )
+                    }
+                    className="h-8 w-8 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 flex items-center justify-center cursor-pointer"
+                    aria-label="Delete nav"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {nav.children && nav.children.length > 0 && (
+                <div className="pl-5 border-l-2 border-[#CD9D3B]/40 space-y-1.5">
+                  {nav.children.map((sub) => (
+                    <div
+                      key={sub.id}
+                      className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 px-3 py-2 rounded-lg text-xs"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-gray-800">
+                          ↳ {sub.label}
+                        </span>
+                        <span className="text-[11px] text-gray-400 font-mono">
+                          {sub.href}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void onAction(
+                              "patch",
+                              `/admin/v1/navbar/${sub.id}`,
+                              { isVisible: !sub.isVisible },
+                            )
+                          }
+                          className="text-[11px] font-semibold px-2 py-1 rounded bg-white border border-gray-200 cursor-pointer"
+                        >
+                          {sub.isVisible ? "Active" : "Hidden"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void onAction(
+                              "delete",
+                              `/admin/v1/navbar/${sub.id}`,
+                              undefined,
+                              "সাব-মেনু মুছে ফেলা হয়েছে",
+                            )
+                          }
+                          className="text-red-500 hover:text-red-700 p-1 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 2. ANNOUNCEMENT MARQUEE CONTROL */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <Megaphone className="w-5 h-5 text-[#023F2F]" />
+            <div>
+              <h3 className="text-base font-bold text-gray-900">
+                Announcement Marquee Control
+              </h3>
+              <p className="text-xs text-gray-500">
+                হিরো সেকশনের নিচের স্ক্রলিং অফার বার যোগ বা পরিবর্তন করুন
+              </p>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-xs font-bold text-[#023F2F] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={siteConfig.showMarquee}
+              onChange={(e) =>
+                void onSaveSiteConfig({ showMarquee: e.target.checked })
+              }
+              className="w-4 h-4 accent-[#023F2F]"
+            />
+            <span>Show Marquee on Storefront</span>
+          </label>
+        </div>
+
+        <form onSubmit={handleAddMarquee} className="flex flex-wrap gap-2 text-xs">
+          <input
+            type="text"
+            required
+            value={marqueeText}
+            onChange={(e) => setMarqueeText(e.target.value)}
+            placeholder="নতুন অফার বা ঘোষণা লিখুন..."
+            className="flex-1 min-w-[220px] h-10 px-3 border border-gray-300 rounded-lg"
+          />
+          <input
+            type="number"
+            value={marqueeOrder}
+            onChange={(e) => setMarqueeOrder(Number(e.target.value) || 0)}
+            className="w-20 h-10 px-2.5 border border-gray-300 rounded-lg"
+            title="Sort Order"
+          />
+          <button
+            type="submit"
+            disabled={busyKey === "add-marquee"}
+            className="h-10 px-4 bg-[#023F2F] text-white font-bold rounded-lg flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
+            <span>Add Marquee</span>
+          </button>
+        </form>
+
+        <div className="space-y-2">
+          {marquees.map((m) => (
+            <div
+              key={m.id}
+              className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-200 text-xs"
+            >
+              <span className="font-medium text-gray-800 flex-1">{m.text}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onAction("patch", `/admin/v1/marquees/${m.id}`, {
+                      isActive: !m.isActive,
+                    })
+                  }
+                  className={`px-2.5 py-1 rounded-md font-bold cursor-pointer ${
+                    m.isActive
+                      ? "bg-[#eff6f3] text-[#023F2F]"
+                      : "bg-gray-100 text-gray-500"
+                  }`}
+                >
+                  {m.isActive ? "Active" : "Paused"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onAction(
+                      "delete",
+                      `/admin/v1/marquees/${m.id}`,
+                      undefined,
+                      "মার্কি মুছে ফেলা হয়েছে",
+                    )
+                  }
+                  className="text-red-500 p-1 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 3. HOMEPAGE PRODUCT SECTIONS CONTROL */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex items-center gap-2.5 border-b border-gray-100 pb-3">
+          <LayoutTemplate className="w-5 h-5 text-[#023F2F]" />
+          <div>
+            <h3 className="text-base font-bold text-gray-900">
+              Homepage Product Sections Control
+            </h3>
+            <p className="text-xs text-gray-500">
+              হোমপেজের সেকশনগুলো এডিট, নতুন সেকশন যোগ অথবা হাইড করুন
+            </p>
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleAddSection}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-4 rounded-xl bg-[#f9fbfa] border border-gray-200/80 text-xs items-end"
+        >
+          <div className="lg:col-span-2">
+            <label className="block font-bold text-gray-700 mb-1">
+              Section Title *
+            </label>
+            <input
+              type="text"
+              required
+              value={secTitle}
+              onChange={(e) => setSecTitle(e.target.value)}
+              placeholder="e.g. Festive Abaya Edit"
+              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-gray-700 mb-1">
+              Source Filter
+            </label>
+            <select
+              value={secFilterType}
+              onChange={(e) =>
+                setSecFilterType(e.target.value as HomeSection["filterType"])
+              }
+              className="w-full h-9 px-2 bg-white border border-gray-300 rounded-lg"
+            >
+              <option value="category">By Category</option>
+              <option value="isNew">New Arrivals</option>
+              <option value="isTopSelling">Top Selling</option>
+              <option value="isFeatured">Featured</option>
+              <option value="all">All Products</option>
+            </select>
+          </div>
+          <div>
+            <label className="block font-bold text-gray-700 mb-1">
+              Category
+            </label>
+            <select
+              disabled={secFilterType !== "category"}
+              value={secCategorySlug}
+              onChange={(e) => setSecCategorySlug(e.target.value)}
+              className="w-full h-9 px-2 bg-white border border-gray-300 rounded-lg disabled:opacity-50"
+            >
+              <option value="">Select Category</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.slug}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block font-bold text-gray-700 mb-1">
+              Limit / Order
+            </label>
+            <div className="flex gap-1.5">
+              <input
+                type="number"
+                value={secLimit}
+                onChange={(e) => setSecLimit(Number(e.target.value) || 8)}
+                className="w-1/2 h-9 px-2 bg-white border border-gray-300 rounded-lg"
+                title="Product limit"
+              />
+              <input
+                type="number"
+                value={secOrder}
+                onChange={(e) => setSecOrder(Number(e.target.value) || 0)}
+                className="w-1/2 h-9 px-2 bg-white border border-gray-300 rounded-lg"
+                title="Sort order"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={busyKey === "add-sec"}
+            className="h-9 px-3 bg-[#023F2F] text-white font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
+            <span>Add Section</span>
+          </button>
+        </form>
+
+        <div className="space-y-2.5">
+          {sections.map((sec) => (
+            <div
+              key={sec.id}
+              className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-200 text-xs"
+            >
+              <div>
+                <p className="font-bold text-gray-900 text-sm">
+                  #{sec.sortOrder} {sec.title}
+                </p>
+                <p className="text-[11px] text-gray-500">
+                  Filter: <strong>{sec.filterType}</strong>{" "}
+                  {sec.filterCategorySlug ? `(${sec.filterCategorySlug})` : ""} •{" "}
+                  Limit: {sec.initialLimit}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onAction(
+                      "patch",
+                      `/admin/v1/sections/${sec.id}`,
+                      { isVisible: !sec.isVisible },
+                      "সেকশন স্ট্যাটাস আপডেট হয়েছে",
+                    )
+                  }
+                  className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${
+                    sec.isVisible
+                      ? "bg-[#eff6f3] text-[#023F2F]"
+                      : "bg-gray-100 text-gray-500"
+                  }`}
+                >
+                  {sec.isVisible ? "Visible" : "Hidden"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onAction(
+                      "delete",
+                      `/admin/v1/sections/${sec.id}`,
+                      undefined,
+                      "সেকশন মুছে ফেলা হয়েছে",
+                    )
+                  }
+                  className="text-red-500 hover:bg-red-50 p-1.5 rounded-lg cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 4. HERO BANNER SLIDES CONTROL */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <Images className="w-5 h-5 text-[#023F2F]" />
+            <div>
+              <h3 className="text-base font-bold text-gray-900">
+                Hero Slider Banners ({heroSlides.length})
+              </h3>
+              <p className="text-xs text-gray-500">
+                টেক্সট ও বাটনসহ (সেকশন/ক্যাটাগরি অটো লিংক) অথবা শুধুই ফুল ইমেজ ব্যানার যোগ বা এডিট করুন
+              </p>
+            </div>
+          </div>
+
+          {/* Slide Mode Switcher */}
+          <div className="flex items-center gap-1.5 bg-[#f4f7f5] p-1 rounded-xl text-xs">
+            <button
+              type="button"
+              onClick={() => setSlideLayoutMode("split_text")}
+              className={`h-8 px-3 rounded-lg font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                slideLayoutMode === "split_text"
+                  ? "bg-white text-[#023F2F] shadow-2xs"
+                  : "text-gray-500 hover:text-gray-900"
+              }`}
+            >
+              <Type className="w-3.5 h-3.5" />
+              <span>Image + Offer Text &amp; Button</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSlideLayoutMode("image_only")}
+              className={`h-8 px-3 rounded-lg font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all ${
+                slideLayoutMode === "image_only"
+                  ? "bg-white text-[#023F2F] shadow-2xs"
+                  : "text-gray-500 hover:text-gray-900"
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>Full Image Only</span>
+            </button>
+          </div>
+        </div>
+
+        <form
+          onSubmit={handleAddHeroSlide}
+          className="p-4 rounded-xl bg-[#f9fbfa] border-2 border-[#023F2F]/15 space-y-3 text-xs"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-[#023F2F]">
+              {editingSlideId
+                ? "Editing Selected Slide"
+                : slideLayoutMode === "image_only"
+                  ? "Add Image-Only Banner Slide"
+                  : "Add Text + Offer + Image Slide"}
+            </span>
+            {editingSlideId && (
+              <button
+                type="button"
+                onClick={resetHeroForm}
+                className="text-xs text-gray-500 hover:text-gray-900 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Cancel Edit</span>
+              </button>
+            )}
+          </div>
+
+          {slideLayoutMode === "split_text" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  Main Banner Heading *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={slideTitle}
+                  onChange={(e) => setSlideTitle(e.target.value)}
+                  placeholder="যেমন: সকল বোরকা ও আবায়ায়"
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  Offer Badge (Top Left)
+                </label>
+                <input
+                  type="text"
+                  value={slideBadge}
+                  onChange={(e) => setSlideBadge(e.target.value)}
+                  placeholder="যেমন: ফ্ল্যাট"
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  Big Discount Text
+                </label>
+                <input
+                  type="text"
+                  value={slideDiscount}
+                  onChange={(e) => setSlideDiscount(e.target.value)}
+                  placeholder="যেমন: ৩০০ / ৩০%"
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  Gold Offer Tag
+                </label>
+                <input
+                  type="text"
+                  value={slideSubtitle}
+                  onChange={(e) => setSlideSubtitle(e.target.value)}
+                  placeholder="যেমন: টাকা ছাড়"
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  Duration / Urgency Pill
+                </label>
+                <input
+                  type="text"
+                  value={slideDurationBadge}
+                  onChange={(e) => setSlideDurationBadge(e.target.value)}
+                  placeholder="যেমন: মাত্র ২৪ ঘণ্টার জন্য!"
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+              </div>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label className="block font-bold text-gray-700 mb-1">
+                  Right Side Description
+                </label>
+                <input
+                  type="text"
+                  value={slideDesc}
+                  onChange={(e) => setSlideDesc(e.target.value)}
+                  placeholder="সংক্ষিপ্ত বিবরণ লিখুন..."
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Targeted Link OR Manual Entry Link + Button Label (Available in BOTH modes!) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            <div>
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <label className="font-bold text-gray-700">
+                  Link Type *
+                </label>
+                <div className="inline-flex rounded-md bg-white p-0.5 border border-gray-200 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const matched = destinationOptions.find(
+                        (o) => o.href === slideBtnLink,
+                      );
+                      const targetHref =
+                        matched?.href ||
+                        destinationOptions[0]?.href ||
+                        "/#new-arrivals";
+                      handleSelectDestination(targetHref);
+                    }}
+                    className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                      slideTargetPreset !== "__custom__"
+                        ? "bg-[#023F2F] text-white"
+                        : "text-gray-600"
+                    }`}
+                  >
+                    Targeted
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSlideTargetPreset("__custom__")}
+                    className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                      slideTargetPreset === "__custom__"
+                        ? "bg-[#023F2F] text-white"
+                        : "text-gray-600"
+                    }`}
+                  >
+                    Manual
+                  </button>
+                </div>
+              </div>
+
+              {slideTargetPreset !== "__custom__" ? (
+                <select
+                  value={slideTargetPreset}
+                  onChange={(e) => handleSelectDestination(e.target.value)}
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold text-[#023F2F]"
+                >
+                  {sectionOptions.length > 0 && (
+                    <optgroup label="Homepage Sections">
+                      {sectionOptions.map((opt) => (
+                        <option key={opt.href} value={opt.href}>
+                          Section: {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {categoryOptions.length > 0 && (
+                    <optgroup label="Categories">
+                      {categoryOptions.map((opt) => (
+                        <option key={opt.href} value={opt.href}>
+                          Category: {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {productOptions.length > 0 && (
+                    <optgroup label="Products">
+                      {productOptions.map((opt) => (
+                        <option key={opt.href} value={opt.href}>
+                          Product: {opt.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  required
+                  value={slideBtnLink}
+                  onChange={(e) => setSlideBtnLink(e.target.value)}
+                  placeholder="/#new-arrivals অথবা https://..."
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-mono text-[11px]"
+                />
+              )}
+            </div>
+
+            {slideLayoutMode === "split_text" ? (
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  Button Label (Auto from Section/Category)
+                </label>
+                <input
+                  type="text"
+                  value={slideBtnText}
+                  onChange={(e) => setSlideBtnText(e.target.value)}
+                  placeholder="Button text"
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  Banner Title / Alt Label (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={slideTitle}
+                  onChange={(e) => setSlideTitle(e.target.value)}
+                  placeholder="e.g. Eid Big Promo Banner"
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                {slideTargetPreset !== "__custom__"
+                  ? "Resolved Targeted URL"
+                  : "Manual URL Preview"}
+              </label>
+              <div className="w-full h-9 px-2.5 bg-gray-100/80 border border-gray-200 rounded-lg flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-mono text-[#023F2F] truncate">
+                  {slideBtnLink || "/#new-arrivals"}
+                </span>
+                {slideTargetPreset !== "__custom__" && (
+                  <button
+                    type="button"
+                    onClick={() => setSlideTargetPreset("__custom__")}
+                    className="text-[10px] font-bold text-[#9a721f] hover:underline shrink-0 cursor-pointer"
+                  >
+                    Manual Edit
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Sort Order
+              </label>
+              <input
+                type="number"
+                value={slideOrder}
+                onChange={(e) => setSlideOrder(Number(e.target.value) || 0)}
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+              />
+            </div>
+          </div>
+
+          {/* Image Upload & Extra Showcase Images */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <div
+              className={
+                slideLayoutMode === "image_only"
+                  ? "sm:col-span-2 lg:col-span-3"
+                  : "sm:col-span-2"
+              }
+            >
+              <label className="block font-bold text-gray-700 mb-1">
+                {slideLayoutMode === "image_only"
+                  ? "Full-Width Banner Image URL or Upload *"
+                  : "Primary Model Image URL or Upload *"}
+              </label>
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  required
+                  value={slideImgUrl}
+                  onChange={(e) => setSlideImgUrl(e.target.value)}
+                  placeholder="https://... অথবা ডানদিক থেকে ফাইল আপলোড করুন"
+                  className="flex-1 h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+                <label
+                  className="h-9 px-3 bg-white border border-gray-300 rounded-lg flex items-center gap-1 cursor-pointer font-semibold text-[#023F2F]"
+                  title="Upload Image"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#023F2F]" />
+                  <span>Upload</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        try {
+                          const url = await readImageFileAsDataUrl(file);
+                          setSlideImgUrl(url);
+                        } catch (err) {
+                          alert(
+                            err instanceof Error ? err.message : "Upload failed",
+                          );
+                        }
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+
+            {slideLayoutMode === "split_text" && (
+              <div>
+                <label className="block font-bold text-gray-700 mb-1">
+                  2nd &amp; 3rd Showcase URLs (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={slideExtraImages}
+                  onChange={(e) => setSlideExtraImages(e.target.value)}
+                  placeholder="url2, url3"
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={busyKey === "add-slide"}
+              className="h-9 px-4 bg-[#023F2F] hover:bg-[#01291e] text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {busyKey === "add-slide" ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
+              )}
+              <span>{editingSlideId ? "Update Slide" : "Add Slide"}</span>
+            </button>
+          </div>
+        </form>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {heroSlides.map((s) => (
+            <div
+              key={s.id}
+              className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 text-xs"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={s.imageUrl || s.image || "/brand-logo.png"}
+                alt={s.title || "Hero slide"}
+                className="w-16 h-16 object-cover rounded-lg border border-gray-200 shrink-0"
+              />
+              <div className="flex-1 min-w-0 space-y-0.5">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`text-[9px] font-bold px-1.5 py-0.5 rounded uppercase ${
+                      s.layoutMode === "image_only"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-[#eff6f3] text-[#023F2F]"
+                    }`}
+                  >
+                    {s.layoutMode === "image_only"
+                      ? "Image Only"
+                      : "Text + Image"}
+                  </span>
+                  <p className="font-bold text-gray-900 truncate">
+                    {s.title || "Banner Image"}
+                  </p>
+                </div>
+                <p className="text-[11px] text-gray-500 truncate">
+                  Button: <strong>{s.buttonText}</strong> →{" "}
+                  <span className="font-mono">{s.buttonLink}</span>
+                </p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openEditHeroSlide(s)}
+                  className="px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span>Edit</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onAction("patch", `/admin/v1/hero-slides/${s.id}`, {
+                      isActive: !s.isActive,
+                    })
+                  }
+                  className={`px-2 py-1 rounded font-bold cursor-pointer ${
+                    s.isActive
+                      ? "bg-[#eff6f3] text-[#023F2F]"
+                      : "bg-gray-100 text-gray-500"
+                  }`}
+                >
+                  {s.isActive ? "On" : "Off"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void onAction(
+                      "delete",
+                      `/admin/v1/hero-slides/${s.id}`,
+                      undefined,
+                      "ব্যানার স্লাইড মুছে ফেলা হয়েছে",
+                    )
+                  }
+                  className="text-red-500 p-1 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

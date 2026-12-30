@@ -1,34 +1,46 @@
-import type { Metadata, Viewport } from 'next';
-import { Cormorant_Garamond, Geist, Geist_Mono } from 'next/font/google';
-import { Providers } from '@/components/shared/providers';
-import { siteConfig } from '@/config/site';
-import { baseOpenGraph, brandNames, defaultSeo, seoKeywords } from '@/config/seo';
-import './globals.css';
+import type { Metadata } from "next";
+import React from "react";
+import { Providers } from "@/components/Providers";
+import {
+  getServerSiteConfig,
+  resolveBrandTitle,
+  resolveFaviconHref,
+} from "@/lib/server-site-config";
+import "./globals.css";
 
-const sans = Geist({ variable: '--font-sans', subsets: ['latin'] });
-const mono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
-const serif = Cormorant_Garamond({ variable: '--font-serif', subsets: ['latin'], weight: ['500', '600', '700'] });
+export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.url),
-  title: { default: defaultSeo.title, template: `%s · ${brandNames.primary}` },
-  description: defaultSeo.description,
-  applicationName: brandNames.primary,
-  keywords: seoKeywords,
-  category: 'shopping',
-  robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 } },
-  openGraph: { ...baseOpenGraph, title: defaultSeo.title, description: defaultSeo.description },
-  twitter: { card: 'summary_large_image', title: defaultSeo.title, description: defaultSeo.description, images: ['/logo.png'] },
-  // Google Search Console ownership: set GOOGLE_SITE_VERIFICATION at build time.
-  ...(process.env.GOOGLE_SITE_VERIFICATION ? { verification: { google: process.env.GOOGLE_SITE_VERIFICATION } } : {}),
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const cfg = await getServerSiteConfig();
+  const faviconHref = resolveFaviconHref(cfg);
 
-export const viewport: Viewport = { themeColor: '#ffffff', width: 'device-width', initialScale: 1 };
+  return {
+    title: {
+      default: resolveBrandTitle(cfg),
+      template: `%s | ${cfg.brandName || "SMRI Atelier"}`,
+    },
+    description:
+      cfg.footerAbout ||
+      "Discover handcrafted Dubai Cherry Abayas, Sabiha Gown Borka, Embroidery Borka, and Luxury Ladies Bags with nationwide Cash on Delivery in Bangladesh.",
+    icons: {
+      icon: [{ url: faviconHref }],
+      shortcut: [{ url: faviconHref }],
+      apple: [{ url: faviconHref }],
+    },
+  };
+}
 
-export default function RootLayout({ children }: LayoutProps<'/'>) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable} ${serif.variable} h-full antialiased`} suppressHydrationWarning>
-      <body className="flex min-h-full flex-col bg-background text-foreground" suppressHydrationWarning>
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <body
+        className="min-h-full flex flex-col font-sans bg-white text-[#141917] selection:bg-[#023F2F] selection:text-white"
+        suppressHydrationWarning
+      >
         <Providers>{children}</Providers>
       </body>
     </html>

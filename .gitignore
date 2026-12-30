@@ -39,9 +39,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# Playwright
-/test-results/
-/playwright-report/
-/e2e/.fixture.json
-/.next-e2e/
