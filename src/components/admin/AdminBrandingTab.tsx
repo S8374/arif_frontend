@@ -17,7 +17,7 @@ import { uploadAdminImageFile } from "./adminTypes";
 
 interface AdminBrandingTabProps {
   siteConfig: SiteConfig;
-  onSaveSiteConfig: (patch: Partial<SiteConfig>) => Promise<void>;
+  onSaveSiteConfig: (patch: Partial<SiteConfig>) => Promise<boolean | void>;
   isSaving: boolean;
 }
 
@@ -113,35 +113,45 @@ export function AdminBrandingTab({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onSaveSiteConfig({
-      brandName: form.brandName,
-      brandSubtitle: form.brandSubtitle,
-      siteTitle: form.siteTitle ?? "",
-      logoUrl: form.logoUrl,
-      faviconUrl: form.faviconUrl || form.logoUrl,
-      primaryColor: form.primaryColor,
-      accentColor: form.accentColor,
-      categoryBandColor: form.categoryBandColor,
-      categoryBandTitle: form.categoryBandTitle,
-      deliveryFeeInsideDhaka: Number(form.deliveryFeeInsideDhaka),
-      deliveryFeeOutsideDhaka: Number(form.deliveryFeeOutsideDhaka),
-      freeDeliveryThreshold: Number(form.freeDeliveryThreshold),
+    const safeNum = (val: unknown, fallback = 0) => {
+      const n = Number(val);
+      return Number.isFinite(n) ? Math.max(0, Math.round(n)) : fallback;
+    };
+    const ok = await onSaveSiteConfig({
+      brandName: (form.brandName || "SMRI Atelier").trim(),
+      brandSubtitle: (form.brandSubtitle ?? "").trim(),
+      siteTitle: (form.siteTitle ?? "").trim(),
+      logoUrl: (form.logoUrl || "/brand-logo.png").trim(),
+      faviconUrl: (form.faviconUrl || form.logoUrl || "/brand-logo.png").trim(),
+      primaryColor: (form.primaryColor || "#023F2F").trim(),
+      accentColor: (form.accentColor || "#CD9D3B").trim(),
+      categoryBandColor: (form.categoryBandColor || "#436658").trim(),
+      categoryBandTitle: (form.categoryBandTitle ?? "").trim(),
+      deliveryFeeInsideDhaka: safeNum(form.deliveryFeeInsideDhaka, 70),
+      deliveryFeeOutsideDhaka: safeNum(form.deliveryFeeOutsideDhaka, 130),
+      freeDeliveryThreshold: safeNum(form.freeDeliveryThreshold, 0),
       isFreeDeliveryAll: Boolean(form.isFreeDeliveryAll),
-      hotline: form.hotline,
-      whatsappNumber: form.whatsappNumber,
-      messengerUrl: form.messengerUrl,
-      email: form.email,
-      address: form.address,
-      facebookUrl: form.facebookUrl,
-      instagramUrl: form.instagramUrl,
-      youtubeUrl: form.youtubeUrl,
-      footerAbout: form.footerAbout,
-      footerCopyright: form.footerCopyright,
-      footerSubtext: form.footerSubtext,
-      paymentMethods: form.paymentMethods,
-      trustFeatures: form.trustFeatures,
+      hotline: (form.hotline ?? "").trim(),
+      whatsappNumber: (form.whatsappNumber ?? "").trim(),
+      messengerUrl: (form.messengerUrl ?? "").trim(),
+      email: (form.email ?? "").trim(),
+      address: (form.address ?? "").trim(),
+      facebookUrl: (form.facebookUrl ?? "").trim(),
+      instagramUrl: (form.instagramUrl ?? "").trim(),
+      youtubeUrl: (form.youtubeUrl ?? "").trim(),
+      footerAbout: (form.footerAbout ?? "").trim(),
+      footerCopyright: (form.footerCopyright ?? "").trim(),
+      footerSubtext: (form.footerSubtext ?? "").trim(),
+      paymentMethods: (form.paymentMethods || []).filter(Boolean),
+      trustFeatures: (form.trustFeatures || []).map((tf) => ({
+        icon: (tf.icon || "shield").trim(),
+        title: (tf.title || "").trim(),
+        subtitle: (tf.subtitle || "").trim(),
+      })),
     });
-    setDraft({});
+    if (ok !== false) {
+      setDraft({});
+    }
   };
 
   return (
@@ -322,9 +332,22 @@ export function AdminBrandingTab({
                 onChange={(e) =>
                   setForm({ ...form, siteTitle: e.target.value })
                 }
-                placeholder="যেমন: SMRI Atelier | Modest Borka & Luxury Handbags (খালি রাখলে Brand Name + Subtitle দেখাবে)"
+                placeholder="যেমন: আমার ব্র্যান্ড নাম | প্রিমিয়াম কালেকশন (খালি রাখলে Brand Name + Subtitle দেখাবে)"
                 className="w-full h-10 px-3 border border-gray-300 rounded-lg focus:outline-none focus:border-[#023F2F]"
               />
+              <p className="mt-1.5 text-[11px] text-gray-500">
+                প্রিভিউ (হোম পেজ ট্যাব):{" "}
+                <span className="font-semibold text-[#023F2F]">
+                  {(form.siteTitle || "").trim() ||
+                    ((form.brandSubtitle || "").trim()
+                      ? `${(form.brandName || "Brand").trim()} | ${(form.brandSubtitle || "").trim()}`
+                      : (form.brandName || "Brand").trim())}
+                </span>{" "}
+                • সাব-পেজ:{" "}
+                <span className="font-semibold text-[#023F2F]">
+                  Page Name | {(form.brandName || "Brand").trim()}
+                </span>
+              </p>
             </div>
 
             <div>

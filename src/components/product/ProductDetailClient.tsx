@@ -313,6 +313,13 @@ export function ProductDetailClient({
   );
 
   React.useEffect(() => {
+    if (product?.name && typeof document !== "undefined") {
+      const brand = (siteConfig.brandName || "SMRI Atelier").trim();
+      document.title = `${product.name} | ${brand}`;
+    }
+  }, [product?.name, siteConfig.brandName]);
+
+  React.useEffect(() => {
     let active = true;
 
     axiosInstance

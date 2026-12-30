@@ -234,7 +234,7 @@ export function OrderDrawer() {
                 : "সহজ অর্ডার ও চেকআউট"}
             </h2>
             <p className="text-[10px] sm:text-[11px] text-emerald-100/80">
-              SMRI Atelier • সারাদেশে দ্রুত হোম ডেলিভারি
+              {siteConfig.brandName || "SMRI Atelier"} • সারাদেশে দ্রুত হোম ডেলিভারি
             </p>
           </div>
         </div>

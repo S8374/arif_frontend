@@ -82,7 +82,7 @@ export function SafeImage({
     <Image
       {...props}
       src={optimizedSrc}
-      alt={alt || "SMRI Atelier Product"}
+      alt={alt || "Store Product"}
       priority={priority}
       decoding={decoding}
       fetchPriority={priority ? "high" : props.fetchPriority}

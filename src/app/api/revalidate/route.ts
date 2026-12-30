@@ -13,9 +13,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  revalidateTag("store-public", "max");
+  revalidateTag("store-public", { expire: 0 });
   revalidatePath("/", "layout");
+  revalidatePath("/", "page");
   revalidatePath("/shop", "page");
+  revalidatePath("/wishlist", "page");
+  revalidatePath("/product/[id]", "page");
+  revalidatePath("/admin", "page");
+  revalidatePath("/account", "page");
+  revalidatePath("/login", "page");
 
   return NextResponse.json({
     success: true,

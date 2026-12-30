@@ -113,7 +113,8 @@ export function CartDrawer() {
                   Shopping Bag ({totalItems})
                 </h2>
                 <p className="text-[10px] text-emerald-100/80">
-                  SMRI Atelier • Modest & Luxury
+                  {siteConfig.brandName || "SMRI Atelier"} •{" "}
+                  {siteConfig.brandSubtitle || "Modest & Luxury"}
                 </p>
               </div>
             </div>

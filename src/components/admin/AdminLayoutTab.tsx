@@ -39,7 +39,7 @@ interface AdminLayoutTabProps {
   sections: HomeSection[];
   categories: CategoryItem[];
   products: Product[];
-  onSaveSiteConfig: (patch: Partial<SiteConfig>) => Promise<void>;
+  onSaveSiteConfig: (patch: Partial<SiteConfig>) => Promise<boolean | void>;
   onAction: (
     method: "post" | "patch" | "delete",
     url: string,

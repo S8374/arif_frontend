@@ -266,7 +266,7 @@ export function StoreProvider({
         root.style.setProperty("--color-band", cfg.categoryBandColor);
       }
 
-      // Live browser tab title update
+      // Live browser tab title update across all routes
       const brand = (cfg.brandName || "SMRI Atelier").trim();
       const customHomeTitle = (cfg.siteTitle || "").trim();
       const defaultHomeTitle =
@@ -275,15 +275,36 @@ export function StoreProvider({
           ? `${brand} | ${cfg.brandSubtitle.trim()}`
           : brand);
 
-      if (pathname === "/" || !pathname) {
-        document.title = defaultHomeTitle;
-      } else {
-        const cur = document.title || "";
-        const sepIdx = cur.lastIndexOf(" | ");
-        const prefix = sepIdx > 0 ? cur.slice(0, sepIdx) : "";
-        if (prefix) {
-          document.title = `${prefix} | ${brand}`;
+      const routePrefixMap: Record<string, string> = {
+        "/shop": "All Products Catalog",
+        "/wishlist": "My Wishlist",
+        "/account": "My Account Dashboard",
+        "/dashboard": "My Account Dashboard",
+        "/admin": "Admin Control Center",
+        "/login": "Sign In or Create Account",
+        "/sign-in": "Sign In or Create Account",
+      };
+
+      const applyTitleForRoute = () => {
+        if (!pathname || pathname === "/") {
+          document.title = defaultHomeTitle;
+        } else if (routePrefixMap[pathname]) {
+          document.title = `${routePrefixMap[pathname]} | ${brand}`;
+        } else if (pathname.startsWith("/review/")) {
+          document.title = `Submit Verified Product Review | ${brand}`;
+        } else {
+          const cur = document.title || "";
+          const sepIdx = cur.lastIndexOf(" | ");
+          const prefix = sepIdx > 0 ? cur.slice(0, sepIdx) : "";
+          if (prefix && cur !== defaultHomeTitle) {
+            document.title = `${prefix} | ${brand}`;
+          }
         }
+      };
+
+      applyTitleForRoute();
+      if (typeof window !== "undefined") {
+        window.requestAnimationFrame(applyTitleForRoute);
       }
 
       // Live browser favicon update only when href changes (avoid tearing down & re-fetching)

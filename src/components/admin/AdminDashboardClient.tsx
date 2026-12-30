@@ -134,7 +134,9 @@ export function AdminDashboardClient({
     void fetch("/api/revalidate", { method: "POST" }).catch(() => undefined);
   };
 
-  const handleSaveSiteConfig = async (patch: Partial<SiteConfig>) => {
+  const handleSaveSiteConfig = async (
+    patch: Partial<SiteConfig>,
+  ): Promise<boolean> => {
     setIsSavingConfig(true);
     setErrorBanner(null);
     try {
@@ -142,8 +144,10 @@ export function AdminDashboardClient({
       triggerPublicCacheRevalidate();
       await Promise.all([loadOverview(), refreshBootstrap()]);
       notifySuccess("সাইট সেটিংস ও ডেলিভারি কনফিগারেশন আপডেট হয়েছে!");
+      return true;
     } catch (err) {
       showToast(extractApiErrorMessage(err), "error");
+      return false;
     } finally {
       setIsSavingConfig(false);
     }

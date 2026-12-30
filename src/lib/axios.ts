@@ -26,12 +26,17 @@ export function extractApiErrorMessage(
     const data = err.response?.data as
       | {
           message?: string;
-          error?: { message?: string };
-          details?: { issues?: Array<{ message?: string }> };
+          error?: {
+            message?: string;
+            details?: { issues?: Array<{ path?: string; message?: string }> };
+          };
+          details?: { issues?: Array<{ path?: string; message?: string }> };
         }
       | undefined;
-    if (data?.details?.issues?.[0]?.message) {
-      return data.details.issues[0].message;
+    const issue =
+      data?.error?.details?.issues?.[0] || data?.details?.issues?.[0];
+    if (issue?.message) {
+      return issue.path ? `${issue.path}: ${issue.message}` : issue.message;
     }
     if (data?.message) return data.message;
     if (data?.error?.message) return data.error.message;
