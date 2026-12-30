@@ -178,8 +178,8 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
               <div className="space-y-2 pt-3 border-t border-gray-100">
                 <button
                   type="button"
-                  onClick={async () => {
-                    await addToCart(product, quantity, {
+                  onClick={() => {
+                    void addToCart(product, quantity, {
                       selectedSize,
                       selectedOption: activeOption?.label,
                       unitPrice: currentPrice,
@@ -187,7 +187,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                     onClose();
                     setIsOrderDrawerOpen(true);
                   }}
-                  className="w-full h-10 bg-[#023F2F] hover:bg-[#01291e] text-white text-xs font-bold rounded-lg flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full h-10 bg-[#023F2F] hover:bg-[#01291e] active:scale-[0.98] transition-all text-white text-xs font-bold rounded-lg flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <ShoppingBag className="w-4 h-4 text-[#CD9D3B]" />
                   <span>অর্ডার করুন</span>

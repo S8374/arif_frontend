@@ -129,8 +129,8 @@ interface StoreContextType extends BootstrapState {
   setSearchFilters: React.Dispatch<React.SetStateAction<SearchFilterState>>;
   resetSearchFilters: () => void;
   refreshBootstrap: () => Promise<void>;
-  setCartState: (cart: CartItem[]) => void;
-  setWishlistState: (wishlist: WishlistRecord[]) => void;
+  setCartState: React.Dispatch<React.SetStateAction<CartItem[]>>;
+  setWishlistState: React.Dispatch<React.SetStateAction<WishlistRecord[]>>;
   setUserState: (user: UserProfile | null) => void;
   addOrderToState: (order: OrderRecord) => void;
   trackActivity: (payload: {
@@ -495,12 +495,23 @@ export function StoreProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const setCartState = useCallback((cart: CartItem[]) => {
-    setState((prev) => ({ ...prev, cart }));
+  const setCartState = useCallback<
+    React.Dispatch<React.SetStateAction<CartItem[]>>
+  >((updater) => {
+    setState((prev) => ({
+      ...prev,
+      cart: typeof updater === "function" ? updater(prev.cart) : updater,
+    }));
   }, []);
 
-  const setWishlistState = useCallback((wishlist: WishlistRecord[]) => {
-    setState((prev) => ({ ...prev, wishlist }));
+  const setWishlistState = useCallback<
+    React.Dispatch<React.SetStateAction<WishlistRecord[]>>
+  >((updater) => {
+    setState((prev) => ({
+      ...prev,
+      wishlist:
+        typeof updater === "function" ? updater(prev.wishlist) : updater,
+    }));
   }, []);
 
   const setUserState = useCallback((user: UserProfile | null) => {

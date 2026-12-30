@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   X,
   Home,
@@ -31,10 +32,19 @@ export function MobileNav({
   onClose,
   onSelectCategory,
 }: MobileNavProps) {
+  const pathname = usePathname();
   const { totalItems, wishlist, setIsCartOpen, setIsWishlistOpen } = useCart();
   const { user, isAuthenticated, logout } = useAuth();
   const { navbarItems, siteConfig } = useStore();
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
+  const primaryColor = siteConfig.primaryColor || "#023F2F";
+  const accentColor = siteConfig.accentColor || "#CD9D3B";
+  const accountHref =
+    isAuthenticated && user
+      ? user.role === "admin"
+        ? "/admin"
+        : "/account"
+      : "/login";
 
   const visibleNavItems = navbarItems.filter((n) => n.isVisible !== false);
 
@@ -206,40 +216,55 @@ export function MobileNav({
         </div>
       )}
 
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 lg:hidden grid grid-cols-5 py-2 px-1 shadow-[0_-4px_14px_rgba(2,63,47,0.06)]">
+      <nav
+        aria-label="Mobile quick navigation"
+        className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200/90 lg:hidden grid grid-cols-5 items-center py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] px-2 shadow-[0_-6px_24px_rgba(2,63,47,0.09)]"
+      >
         <Link
           href="/"
-          className="flex flex-col items-center justify-center text-[#023F2F] hover:text-[#01291e]"
+          className={`flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl transition-all active:scale-95 ${
+            pathname === "/" ? "font-bold" : "text-gray-600 hover:text-[#023F2F]"
+          }`}
+          style={pathname === "/" ? { color: primaryColor } : undefined}
         >
-          <Home className="w-5 h-5" />
-          <span className="text-[10px] font-semibold mt-0.5">Home</span>
+          <Home className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={pathname === "/" ? 2.4 : 1.9} />
+          <span className="text-[11px] font-semibold leading-none">Home</span>
         </Link>
 
         <Link
           href="/shop"
-          className="relative flex flex-col items-center justify-center text-gray-600 hover:text-[#023F2F] transition-colors"
+          className={`relative flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl transition-all active:scale-95 ${
+            pathname === "/shop" ? "font-bold" : "text-gray-600 hover:text-[#023F2F]"
+          }`}
+          style={pathname === "/shop" ? { color: primaryColor } : undefined}
         >
-          <div className="relative flex items-center">
-            <Sparkles className="w-5 h-5" />
-            <span className="ml-0.5 px-1 py-0.2 bg-[#023F2F] text-white text-[8px] font-bold rounded leading-none">
+          <div className="relative flex items-center justify-center">
+            <Sparkles className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={pathname === "/shop" ? 2.4 : 1.9} />
+            <span
+              className="absolute -top-1.5 -right-3.5 px-1.5 py-0.5 text-white text-[8px] font-extrabold rounded-md leading-none shadow-2xs"
+              style={{ backgroundColor: primaryColor }}
+            >
               ALL
             </span>
           </div>
-          <span className="text-[10px] font-medium mt-0.5">Shop</span>
+          <span className="text-[11px] font-semibold leading-none">Shop</span>
         </Link>
 
         <button
           type="button"
           onClick={() => setIsCartOpen(true)}
-          className="relative flex flex-col items-center justify-center text-gray-600 hover:text-[#023F2F] transition-colors cursor-pointer"
+          className="relative flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl text-gray-700 hover:text-[#023F2F] transition-all active:scale-95 cursor-pointer"
         >
           <div className="relative">
-            <ShoppingCart className="w-5 h-5" />
-            <span className="absolute -top-1.5 -right-2 bg-[#023F2F] text-white text-[9px] font-bold min-w-4 h-4 px-1 rounded-md flex items-center justify-center">
+            <ShoppingCart className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={1.9} />
+            <span
+              className="absolute -top-2 -right-2.5 text-white text-[10px] font-extrabold min-w-[19px] h-[19px] px-1 rounded-md flex items-center justify-center shadow-xs"
+              style={{ backgroundColor: primaryColor }}
+            >
               {totalItems}
             </span>
           </div>
-          <span className="text-[10px] font-medium mt-0.5">Cart</span>
+          <span className="text-[11px] font-semibold leading-none">Cart</span>
         </button>
 
         <button
@@ -248,35 +273,48 @@ export function MobileNav({
             e.preventDefault();
             setIsWishlistOpen(true);
           }}
-          className="relative flex flex-col items-center justify-center text-gray-600 hover:text-[#023F2F] transition-colors cursor-pointer"
+          className="relative flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl text-gray-700 hover:text-[#023F2F] transition-all active:scale-95 cursor-pointer"
         >
           <div className="relative">
-            <Heart className="w-5 h-5" />
+            <Heart className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={1.9} />
             {wishlist.length > 0 && (
-              <span className="absolute -top-1.5 -right-2 bg-[#CD9D3B] text-white text-[9px] font-bold min-w-4 h-4 px-1 rounded-md flex items-center justify-center">
+              <span
+                className="absolute -top-2 -right-2.5 text-white text-[10px] font-extrabold min-w-[19px] h-[19px] px-1 rounded-md flex items-center justify-center shadow-xs"
+                style={{ backgroundColor: accentColor }}
+              >
                 {wishlist.length}
               </span>
             )}
           </div>
-          <span className="text-[10px] font-medium mt-0.5">Wishlist</span>
+          <span className="text-[11px] font-semibold leading-none">Wishlist</span>
         </button>
 
         <Link
-          href={
-            isAuthenticated && user
-              ? user.role === "admin"
-                ? "/admin"
-                : "/account"
-              : "/login"
+          href={accountHref}
+          className={`flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl transition-all active:scale-95 ${
+            pathname === "/account" || pathname === "/admin" || pathname === "/login"
+              ? "font-bold"
+              : "text-gray-600 hover:text-[#023F2F]"
+          }`}
+          style={
+            pathname === "/account" || pathname === "/admin" || pathname === "/login"
+              ? { color: primaryColor }
+              : undefined
           }
-          className="flex flex-col items-center justify-center text-gray-600 hover:text-[#023F2F] transition-colors"
         >
-          <User className="w-5 h-5" />
-          <span className="text-[10px] font-medium mt-0.5">
+          <User
+            className="w-6 h-6 sm:w-7 sm:h-7"
+            strokeWidth={
+              pathname === "/account" || pathname === "/admin" || pathname === "/login"
+                ? 2.4
+                : 1.9
+            }
+          />
+          <span className="text-[11px] font-semibold leading-none">
             {isAuthenticated && user?.role === "admin" ? "Admin" : "Account"}
           </span>
         </Link>
-      </div>
+      </nav>
     </>
   );
 }

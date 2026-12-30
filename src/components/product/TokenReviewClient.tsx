@@ -110,12 +110,10 @@ export function TokenReviewClient({ token }: { token: string }) {
   return (
     <div className="min-h-screen flex flex-col bg-[#f7faf8] text-[#141917] font-sans">
       <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
-      {isMobileMenuOpen && (
-        <MobileNav
-          isOpen={isMobileMenuOpen}
-          onClose={() => setIsMobileMenuOpen(false)}
-        />
-      )}
+      <MobileNav
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
+      />
 
       <main className="flex-1 max-w-2xl mx-auto px-4 py-10 sm:py-14 w-full">
         {loading ? (

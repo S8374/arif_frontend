@@ -16,7 +16,7 @@ export function FloatingContact() {
   );
 
   return (
-    <div className="fixed right-3 sm:right-5 bottom-20 lg:bottom-6 z-40 flex flex-col gap-2 items-center">
+    <div className="fixed right-3 sm:right-5 bottom-24 lg:bottom-6 z-40 flex flex-col gap-2 items-center">
       <a
         href={`https://wa.me/${cleanWa}`}
         target="_blank"

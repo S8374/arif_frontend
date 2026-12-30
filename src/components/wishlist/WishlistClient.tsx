@@ -21,14 +21,14 @@ export function WishlistClient() {
     .map((w) => w.product)
     .filter(Boolean);
 
-  const handleMoveToCart = async (product: Product) => {
-    await addToCart(product, 1);
-    await toggleWishlist(product.id);
+  const handleMoveToCart = (product: Product) => {
+    void addToCart(product, 1);
+    void toggleWishlist(product.id);
   };
 
-  const handleAddAllToCart = async () => {
+  const handleAddAllToCart = () => {
     for (const p of wishlistedProducts) {
-      await addToCart(p, 1);
+      void addToCart(p, 1);
     }
     setIsCartOpen(true);
   };

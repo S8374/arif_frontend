@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
-import { Heart, Eye, ShoppingBag, ShoppingCart, Loader2 } from "lucide-react";
+import { Heart, Eye, ShoppingBag, ShoppingCart } from "lucide-react";
 import { Product } from "@/types/ecommerce";
 import { useCart } from "@/context/CartContext";
 import { useStore } from "@/context/StoreContext";
@@ -24,33 +24,21 @@ function ProductCardBase({
   const { addToCart, toggleWishlist, isWishlisted, setIsOrderDrawerOpen } =
     useCart();
   const { siteConfig } = useStore();
-  const [ordering, setOrdering] = useState(false);
-  const [addingCart, setAddingCart] = useState(false);
 
   const wishlisted = isWishlisted(product.id);
   const detailHref = `/product/${product.slug || product.id}`;
 
-  const handleAddToCartOnly = async (e: React.MouseEvent) => {
+  const handleAddToCartOnly = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setAddingCart(true);
-    try {
-      await addToCart(product, 1);
-    } finally {
-      setAddingCart(false);
-    }
+    void addToCart(product, 1);
   };
 
-  const handleOrderNow = async (e: React.MouseEvent) => {
+  const handleOrderNow = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setOrdering(true);
-    try {
-      await addToCart(product, 1);
-      setIsOrderDrawerOpen(true);
-    } finally {
-      setOrdering(false);
-    }
+    void addToCart(product, 1);
+    setIsOrderDrawerOpen(true);
   };
 
   return (
@@ -135,23 +123,16 @@ function ProductCardBase({
 
           <button
             type="button"
-            disabled={addingCart}
             onClick={handleAddToCartOnly}
-            className={`pointer-events-auto flex items-center justify-center gap-1 bg-white/90 text-[#023F2F] group-hover:bg-[#023F2F] group-hover:text-white hover:bg-[#01291e] font-bold rounded-lg shadow-xs border border-white/80 group-hover:border-[#023F2F] backdrop-blur-xs transition-all duration-200 cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+            className={`pointer-events-auto flex items-center justify-center gap-1 bg-white/90 text-[#023F2F] group-hover:bg-[#023F2F] group-hover:text-white hover:bg-[#01291e] font-bold rounded-lg shadow-xs border border-white/80 group-hover:border-[#023F2F] backdrop-blur-xs transition-all duration-150 active:scale-95 cursor-pointer whitespace-nowrap ${
               compact
                 ? "h-6 px-1.5 text-[9.5px]"
                 : "h-6 sm:h-7 px-2 sm:px-2.5 text-[10px] sm:text-[11px]"
             }`}
             title="Add to Cart"
           >
-            {addingCart ? (
-              <Loader2 className="w-3 h-3 animate-spin shrink-0" />
-            ) : (
-              <ShoppingCart className="w-3 h-3 shrink-0 text-[#CD9D3B]" />
-            )}
-            <span>
-              {addingCart ? "..." : compact ? "Cart" : "Add Cart"}
-            </span>
+            <ShoppingCart className="w-3 h-3 shrink-0 text-[#CD9D3B]" />
+            <span>{compact ? "Cart" : "Add Cart"}</span>
           </button>
         </div>
       </div>
@@ -194,22 +175,17 @@ function ProductCardBase({
 
         <button
           type="button"
-          disabled={ordering}
           onClick={handleOrderNow}
-          className={`w-full text-white font-semibold rounded-lg transition-all shadow-2xs active:scale-[0.98] cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-70 ${
+          className={`w-full text-white font-semibold rounded-lg transition-all duration-150 shadow-2xs active:scale-[0.97] cursor-pointer flex items-center justify-center gap-1.5 ${
             compact ? "mt-2 h-8 text-[11px]" : "mt-2.5 h-9 sm:h-10 text-xs"
           }`}
           style={{ backgroundColor: siteConfig.primaryColor || "#023F2F" }}
         >
-          {ordering ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-          ) : (
-            <ShoppingBag
-              className="w-3.5 h-3.5"
-              style={{ color: siteConfig.accentColor || "#CD9D3B" }}
-            />
-          )}
-          <span>{ordering ? "Adding..." : "Order Now"}</span>
+          <ShoppingBag
+            className="w-3.5 h-3.5"
+            style={{ color: siteConfig.accentColor || "#CD9D3B" }}
+          />
+          <span>Order Now</span>
         </button>
       </div>
     </div>

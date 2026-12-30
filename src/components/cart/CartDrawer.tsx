@@ -29,7 +29,6 @@ export function CartDrawer() {
     totalItems,
     totalAmount,
     clearCart,
-    isCartMutating,
   } = useCart();
   const { siteConfig } = useStore();
 
@@ -100,8 +99,8 @@ export function CartDrawer() {
         className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10 pointer-events-none">
-        <div className="w-full max-w-md bg-white shadow-2xl flex flex-col justify-between pointer-events-auto relative z-10">
+      <div className="fixed inset-y-0 right-0 w-full flex justify-end pl-5 sm:pl-10 pointer-events-none">
+        <div className="w-full max-w-[385px] sm:max-w-md h-full bg-white shadow-2xl flex flex-col justify-between pointer-events-auto relative z-10">
           {/* Header */}
           <div className="px-5 py-4 bg-[#023F2F] text-white flex items-center justify-between border-b border-[#01291e]">
             <div className="flex items-center gap-2.5">
@@ -251,38 +250,40 @@ export function CartDrawer() {
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-between mt-2 pt-1 border-t border-gray-50">
-                            <div className="h-7 flex items-center border border-gray-300 rounded overflow-hidden bg-white">
+                          <div className="flex items-center justify-between mt-2 pt-1.5 border-t border-gray-50">
+                            <div className="h-8 flex items-center border border-gray-300 rounded-md overflow-hidden bg-white">
                               <button
                                 type="button"
                                 onClick={() =>
-                                  updateQuantity(
+                                  void updateQuantity(
                                     product.id,
                                     quantity - 1,
                                     selectedSize,
-                                    selectedOption
+                                    selectedOption,
                                   )
                                 }
-                                className="w-6 h-full flex items-center justify-center text-gray-600 hover:bg-gray-100 cursor-pointer"
+                                className="w-8 h-full flex items-center justify-center text-gray-600 hover:bg-gray-100 active:bg-gray-200 cursor-pointer transition-colors"
+                                aria-label="Decrease quantity"
                               >
-                                <Minus className="w-3 h-3" />
+                                <Minus className="w-3.5 h-3.5" />
                               </button>
-                              <span className="text-xs font-bold px-2">
+                              <span className="text-xs font-bold px-2.5 min-w-[26px] text-center">
                                 {quantity}
                               </span>
                               <button
                                 type="button"
                                 onClick={() =>
-                                  updateQuantity(
+                                  void updateQuantity(
                                     product.id,
                                     quantity + 1,
                                     selectedSize,
-                                    selectedOption
+                                    selectedOption,
                                   )
                                 }
-                                className="w-6 h-full flex items-center justify-center text-gray-600 hover:bg-gray-100 cursor-pointer"
+                                className="w-8 h-full flex items-center justify-center text-gray-600 hover:bg-gray-100 active:bg-gray-200 cursor-pointer transition-colors"
+                                aria-label="Increase quantity"
                               >
-                                <Plus className="w-3 h-3" />
+                                <Plus className="w-3.5 h-3.5" />
                               </button>
                             </div>
 
@@ -363,9 +364,8 @@ export function CartDrawer() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  disabled={isCartMutating}
                   onClick={() => void clearCart()}
-                  className="h-11 px-4 text-xs font-semibold text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg border border-gray-300 cursor-pointer disabled:opacity-50"
+                  className="h-11 px-4 text-xs font-semibold text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg border border-gray-300 cursor-pointer active:scale-[0.98] transition-all"
                 >
                   Clear
                 </button>

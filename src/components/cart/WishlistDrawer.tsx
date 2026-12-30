@@ -25,14 +25,14 @@ export function WishlistDrawer() {
     .map((w) => w.product)
     .filter(Boolean);
 
-  const handleMoveToCart = async (product: Product) => {
-    await addToCart(product, 1);
-    await toggleWishlist(product.id);
+  const handleMoveToCart = (product: Product) => {
+    void addToCart(product, 1);
+    void toggleWishlist(product.id);
   };
 
-  const handleAddAllToCart = async () => {
+  const handleAddAllToCart = () => {
     for (const p of wishlistedProducts) {
-      await addToCart(p, 1);
+      void addToCart(p, 1);
     }
     setIsWishlistOpen(false);
     setIsCartOpen(true);
@@ -45,8 +45,8 @@ export function WishlistDrawer() {
         className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10 pointer-events-none">
-        <div className="w-full max-w-md bg-white shadow-2xl flex flex-col justify-between pointer-events-auto relative z-10 transition-transform">
+      <div className="fixed inset-y-0 right-0 w-full flex justify-end pl-5 sm:pl-10 pointer-events-none">
+        <div className="w-full max-w-[385px] sm:max-w-md h-full bg-white shadow-2xl flex flex-col justify-between pointer-events-auto relative z-10 transition-transform">
           <div
             className="px-5 py-4 text-white flex items-center justify-between border-b border-black/15"
             style={{ backgroundColor: siteConfig.primaryColor || "#023F2F" }}

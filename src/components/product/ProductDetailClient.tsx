@@ -481,8 +481,8 @@ export function ProductDetailClient({
     });
   };
 
-  const handleOrderNow = async () => {
-    await addToCart(product, quantity, {
+  const handleOrderNow = () => {
+    void addToCart(product, quantity, {
       selectedSize,
       ...(selectedColor ? { selectedColor } : {}),
       selectedOption: activeOption.label,

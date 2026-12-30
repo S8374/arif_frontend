@@ -46,6 +46,7 @@ export function OrderDrawer() {
     removeFromCart,
     updateQuantity,
     updateCartItemVariant,
+    waitForCartSync,
     totalItems,
     totalAmount,
   } = useCart();
@@ -149,6 +150,7 @@ export function OrderDrawer() {
     setIsSubmittingOrder(true);
 
     try {
+      await waitForCartSync();
       const res = await axiosInstance.post("/store/v1/orders", {
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
@@ -736,37 +738,39 @@ export function OrderDrawer() {
                           </div>
 
                           <div className="flex items-center justify-between pt-1">
-                            <div className="h-7 inline-flex items-center border border-gray-300 rounded overflow-hidden">
+                            <div className="h-8 inline-flex items-center border border-gray-300 rounded-md overflow-hidden bg-white">
                               <button
                                 type="button"
                                 onClick={() =>
-                                  updateQuantity(
+                                  void updateQuantity(
                                     item.product.id,
                                     item.quantity - 1,
                                     item.selectedSize,
-                                    item.selectedOption
+                                    item.selectedOption,
                                   )
                                 }
-                                className="w-6 h-full flex items-center justify-center hover:bg-gray-100 cursor-pointer"
+                                className="w-8 h-full flex items-center justify-center hover:bg-gray-100 active:bg-gray-200 transition-colors cursor-pointer"
+                                aria-label="Decrease quantity"
                               >
-                                <Minus className="w-3 h-3" />
+                                <Minus className="w-3.5 h-3.5" />
                               </button>
-                              <span className="px-2.5 text-xs font-bold">
+                              <span className="px-2.5 min-w-[26px] text-center text-xs font-bold">
                                 {item.quantity}
                               </span>
                               <button
                                 type="button"
                                 onClick={() =>
-                                  updateQuantity(
+                                  void updateQuantity(
                                     item.product.id,
                                     item.quantity + 1,
                                     item.selectedSize,
-                                    item.selectedOption
+                                    item.selectedOption,
                                   )
                                 }
-                                className="w-6 h-full flex items-center justify-center hover:bg-gray-100 cursor-pointer"
+                                className="w-8 h-full flex items-center justify-center hover:bg-gray-100 active:bg-gray-200 transition-colors cursor-pointer"
+                                aria-label="Increase quantity"
                               >
-                                <Plus className="w-3 h-3" />
+                                <Plus className="w-3.5 h-3.5" />
                               </button>
                             </div>
 

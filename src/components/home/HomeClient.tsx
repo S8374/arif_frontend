@@ -132,7 +132,7 @@ export function HomeClient() {
       : [];
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#141917] font-sans selection:bg-[#023F2F] selection:text-white w-full max-w-full overflow-x-hidden">
+    <div className="min-h-screen flex flex-col bg-white text-[#141917] font-sans selection:bg-[#023F2F] selection:text-white w-full max-w-full overflow-x-clip">
       <Header
         onSearch={() => resetSearchFilters()}
         onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
@@ -140,13 +140,11 @@ export function HomeClient() {
         onSelectCategory={(cat) => setActiveCategory(cat)}
       />
 
-      {isMobileMenuOpen && (
-        <MobileNav
-          isOpen={isMobileMenuOpen}
-          onClose={() => setIsMobileMenuOpen(false)}
-          onSelectCategory={(cat) => setActiveCategory(cat)}
-        />
-      )}
+      <MobileNav
+        isOpen={isMobileMenuOpen}
+        onClose={() => setIsMobileMenuOpen(false)}
+        onSelectCategory={(cat) => setActiveCategory(cat)}
+      />
 
       {quickViewProduct && (
         <QuickViewModal
