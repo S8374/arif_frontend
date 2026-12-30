@@ -42,7 +42,7 @@ type AdminTabKey =
 export function AdminDashboardClient() {
   const router = useRouter();
   const { user, isAuthenticated, logout } = useAuth();
-  const { isBootstrapping, refreshBootstrap, showToast } = useStore();
+  const { isSessionLoading, refreshBootstrap, showToast } = useStore();
 
   const [activeTab, setActiveTab] = useState<AdminTabKey>("overview");
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
@@ -68,7 +68,7 @@ export function AdminDashboardClient() {
   }, []);
 
   useEffect(() => {
-    if (isBootstrapping || !isAuthenticated || user?.role !== "admin") return;
+    if (isSessionLoading || !isAuthenticated || user?.role !== "admin") return;
     let active = true;
     axiosInstance
       .get("/admin/v1/overview")
@@ -89,23 +89,27 @@ export function AdminDashboardClient() {
     return () => {
       active = false;
     };
-  }, [isBootstrapping, isAuthenticated, user?.role]);
+  }, [isSessionLoading, isAuthenticated, user?.role]);
 
   const isLoadingOverview =
     isRefreshingOverview ||
-    (!hasFetchedInitial && !isBootstrapping && user?.role === "admin");
+    (!hasFetchedInitial && !isSessionLoading && user?.role === "admin");
 
   useEffect(() => {
-    if (isBootstrapping) return;
+    if (isSessionLoading) return;
     if (!isAuthenticated || !user) {
       router.replace("/login");
     } else if (user.role !== "admin") {
       router.replace("/account");
     }
-  }, [isBootstrapping, isAuthenticated, user, router]);
+  }, [isSessionLoading, isAuthenticated, user, router]);
 
   const notifySuccess = (msg: string) => {
     showToast(msg, "success");
+  };
+
+  const triggerPublicCacheRevalidate = () => {
+    void fetch("/api/revalidate", { method: "POST" }).catch(() => undefined);
   };
 
   const handleSaveSiteConfig = async (patch: Partial<SiteConfig>) => {
@@ -113,6 +117,7 @@ export function AdminDashboardClient() {
     setErrorBanner(null);
     try {
       await axiosInstance.patch("/admin/v1/site-config", patch);
+      triggerPublicCacheRevalidate();
       await Promise.all([loadOverview(), refreshBootstrap()]);
       notifySuccess("সাইট সেটিংস ও ডেলিভারি কনফিগারেশন আপডেট হয়েছে!");
     } catch (err) {
@@ -134,6 +139,7 @@ export function AdminDashboardClient() {
       else if (method === "patch") await axiosInstance.patch(url, body);
       else await axiosInstance.delete(url);
 
+      triggerPublicCacheRevalidate();
       await Promise.all([loadOverview(), refreshBootstrap()]);
       if (successMsg) notifySuccess(successMsg);
       return true;
@@ -143,7 +149,7 @@ export function AdminDashboardClient() {
     }
   };
 
-  if (isBootstrapping || (user?.role === "admin" && isLoadingOverview && !overview)) {
+  if (isSessionLoading || (user?.role === "admin" && isLoadingOverview && !overview)) {
     return (
       <div className="min-h-screen bg-[#f5f7f6] p-6 animate-pulse space-y-6">
         <div className="h-16 bg-white rounded-2xl max-w-7xl mx-auto" />

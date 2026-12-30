@@ -22,7 +22,7 @@ import { BrandLogo } from "@/components/ui/BrandLogo";
 export function LoginClient() {
   const router = useRouter();
   const { user, isAuthenticated, login, register } = useAuth();
-  const { activities, cart, wishlist, siteConfig, isBootstrapping } = useStore();
+  const { activities, cart, wishlist, siteConfig, isSessionLoading } = useStore();
 
   const [activeTab, setActiveTab] = useState<"signin" | "register">("signin");
   const [showPassword, setShowPassword] = useState(false);
@@ -36,10 +36,10 @@ export function LoginClient() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!isBootstrapping && isAuthenticated && user) {
+    if (!isSessionLoading && isAuthenticated && user) {
       router.replace(user.role === "admin" ? "/admin" : "/account");
     }
-  }, [isAuthenticated, user, isBootstrapping, router]);
+  }, [isAuthenticated, user, isSessionLoading, router]);
 
   useEffect(() => {
     const handlePageShow = (event: PageTransitionEvent) => {
@@ -51,7 +51,7 @@ export function LoginClient() {
     return () => window.removeEventListener("pageshow", handlePageShow);
   }, [isAuthenticated, user, router]);
 
-  if (isBootstrapping || (isAuthenticated && user)) {
+  if (isSessionLoading || (isAuthenticated && user)) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#f7faf8] text-[#023F2F] gap-3">
         <Loader2 className="w-7 h-7 animate-spin text-[#023F2F]" />

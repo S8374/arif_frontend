@@ -12,12 +12,14 @@ interface ProductCardProps {
   product: Product;
   onQuickView?: (product: Product) => void;
   compact?: boolean;
+  priority?: boolean;
 }
 
-export function ProductCard({
+function ProductCardBase({
   product,
   onQuickView,
   compact = false,
+  priority = false,
 }: ProductCardProps) {
   const { addToCart, toggleWishlist, isWishlisted, setIsOrderDrawerOpen } =
     useCart();
@@ -97,12 +99,15 @@ export function ProductCard({
             src={product.image}
             alt={product.name}
             fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            priority={priority}
+            targetWidth={compact ? 340 : 440}
+            imageQuality={76}
+            sizes="(max-width: 640px) 46vw, (max-width: 1024px) 31vw, 23vw"
             className={`object-cover ${
               (product.category || "").toLowerCase().includes("bag")
                 ? "object-center"
                 : "object-top"
-            } group-hover:scale-105 transition-transform duration-500`}
+            } group-hover:scale-105 transition-transform duration-300 ease-out`}
           />
         </Link>
 
@@ -210,3 +215,5 @@ export function ProductCard({
     </div>
   );
 }
+
+export const ProductCard = React.memo(ProductCardBase);

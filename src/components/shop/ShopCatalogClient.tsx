@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -19,9 +20,14 @@ import { Header } from "@/components/layout/Header";
 import { MobileNav } from "@/components/layout/MobileNav";
 import { Footer } from "@/components/layout/Footer";
 import { FloatingContact } from "@/components/layout/FloatingContact";
-import { QuickViewModal } from "@/components/home/QuickViewModal";
 import { ProductCard } from "@/components/home/ProductCard";
 import { SafeImage } from "@/components/ui/SafeImage";
+
+const QuickViewModal = dynamic(
+  () =>
+    import("@/components/home/QuickViewModal").then((m) => m.QuickViewModal),
+  { ssr: false },
+);
 import { useStore } from "@/context/StoreContext";
 import { useCart } from "@/context/CartContext";
 import { axiosInstance } from "@/lib/axios";
@@ -317,10 +323,12 @@ export function ShopCatalogClient() {
         onClose={() => setIsMobileMenuOpen(false)}
       />
 
-      <QuickViewModal
-        product={quickViewProduct}
-        onClose={() => setQuickViewProduct(null)}
-      />
+      {quickViewProduct && (
+        <QuickViewModal
+          product={quickViewProduct}
+          onClose={() => setQuickViewProduct(null)}
+        />
+      )}
 
       {/* Slide-Over Filter Drawer */}
       {isFilterOpen && (

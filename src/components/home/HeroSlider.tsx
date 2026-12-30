@@ -155,9 +155,11 @@ export function HeroSlider() {
               src={primaryImage}
               alt={slide.title || "Promotional Banner"}
               fill
-              priority
+              priority={safeIdx === 0}
+              targetWidth={1080}
+              imageQuality={80}
               sizes="(max-width: 768px) 100vw, 1280px"
-              className="object-cover object-center group-hover:scale-[1.02] transition-transform duration-500 will-change-transform"
+              className="object-cover object-center group-hover:scale-[1.02] transition-transform duration-300 ease-out"
             />
           </SlideDestinationLink>
         </div>
@@ -182,11 +184,13 @@ export function HeroSlider() {
                       src={imgSrc}
                       alt={`${slide.title || brandName} showcase ${idx + 1}`}
                       fill
-                      priority={safeIdx === 0}
+                      priority={safeIdx === 0 && idx < 2}
+                      targetWidth={idx === 1 ? 520 : 420}
+                      imageQuality={78}
                       sizes="(max-width: 640px) 22vw, 18vw"
                       className={`object-cover ${
                         slide.imagePosition || "object-top"
-                      } hover:scale-105 transition-transform duration-500 will-change-transform`}
+                      } hover:scale-105 transition-transform duration-300 ease-out`}
                     />
                   </div>
                 ))}

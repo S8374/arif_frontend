@@ -14,7 +14,7 @@ import { Product } from "@/types/ecommerce";
 
 export default function WishlistPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const { wishlist: wishlistRecords, isBootstrapping } = useStore();
+  const { wishlist: wishlistRecords, isSessionLoading } = useStore();
   const { toggleWishlist, addToCart, setIsCartOpen } = useCart();
 
   const wishlistedProducts = wishlistRecords
@@ -78,7 +78,7 @@ export default function WishlistPage() {
           )}
         </div>
 
-        {isBootstrapping && wishlistedProducts.length === 0 ? (
+        {isSessionLoading && wishlistedProducts.length === 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
             {Array.from({ length: 4 }).map((_, i) => (
               <div

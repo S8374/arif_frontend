@@ -2,6 +2,8 @@ import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import { ShopCatalogClient } from "@/components/shop/ShopCatalogClient";
 
+export const revalidate = 30;
+
 export const metadata: Metadata = {
   title: "All Products Catalog",
   description:

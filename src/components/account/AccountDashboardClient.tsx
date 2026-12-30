@@ -52,7 +52,7 @@ export function AccountDashboardClient() {
   const {
     orders,
     activities,
-    isBootstrapping,
+    isSessionLoading,
     refreshBootstrap,
     showToast,
   } = useStore();
@@ -182,15 +182,15 @@ export function AccountDashboardClient() {
   };
 
   useEffect(() => {
-    if (isBootstrapping) return;
+    if (isSessionLoading) return;
     if (!isAuthenticated || !user) {
       router.replace("/login");
     } else if (user.role === "admin") {
       router.replace("/admin");
     }
-  }, [isBootstrapping, isAuthenticated, user, router]);
+  }, [isSessionLoading, isAuthenticated, user, router]);
 
-  if (isBootstrapping) {
+  if (isSessionLoading) {
     return (
       <div className="min-h-screen flex flex-col bg-[#f7faf8]">
         <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />

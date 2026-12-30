@@ -1,9 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import fs from "fs/promises";
 import path from "path";
 import { getServerSiteConfig } from "@/lib/server-site-config";
 
 export const dynamic = "force-dynamic";
+
+function resolveCacheHeader(req: NextRequest) {
+  return req.nextUrl.searchParams.has("v")
+    ? "public, max-age=31536000, s-maxage=31536000, immutable"
+    : "public, max-age=60, s-maxage=60, stale-while-revalidate=300";
+}
 
 const MIME_BY_EXT: Record<string, string> = {
   ".png": "image/png",
@@ -15,19 +21,20 @@ const MIME_BY_EXT: Record<string, string> = {
   ".gif": "image/gif",
 };
 
-async function readFallbackLogo() {
+async function readFallbackLogo(cacheControl: string) {
   const fallbackPath = path.join(process.cwd(), "public", "brand-logo.png");
   const bytes = await fs.readFile(fallbackPath);
   return new NextResponse(bytes, {
     status: 200,
     headers: {
       "Content-Type": "image/png",
-      "Cache-Control": "no-store, must-revalidate",
+      "Cache-Control": cacheControl,
     },
   });
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const cacheControl = resolveCacheHeader(req);
   const cfg = await getServerSiteConfig();
   const target = (cfg.faviconUrl || cfg.logoUrl || "/brand-logo.png").trim();
 
@@ -43,7 +50,7 @@ export async function GET() {
         status: 200,
         headers: {
           "Content-Type": mime,
-          "Cache-Control": "no-store, must-revalidate",
+          "Cache-Control": cacheControl,
         },
       });
     }
@@ -51,7 +58,7 @@ export async function GET() {
     // 2. External image URL
     if (/^https?:\/\//i.test(target)) {
       const remoteRes = await fetch(target, {
-        cache: "no-store",
+        next: { revalidate: 300 },
         signal: AbortSignal.timeout(3000),
       });
       if (remoteRes.ok) {
@@ -62,7 +69,7 @@ export async function GET() {
           status: 200,
           headers: {
             "Content-Type": contentType,
-            "Cache-Control": "no-store, must-revalidate",
+            "Cache-Control": cacheControl,
           },
         });
       }
@@ -79,7 +86,7 @@ export async function GET() {
         status: 200,
         headers: {
           "Content-Type": MIME_BY_EXT[ext] || "image/png",
-          "Cache-Control": "no-store, must-revalidate",
+          "Cache-Control": cacheControl,
         },
       });
     }
@@ -88,7 +95,7 @@ export async function GET() {
   }
 
   try {
-    return await readFallbackLogo();
+    return await readFallbackLogo(cacheControl);
   } catch {
     return new NextResponse(null, { status: 404 });
   }

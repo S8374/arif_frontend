@@ -503,6 +503,8 @@ export function Header({
                             src={item.image}
                             alt={item.name}
                             fill
+                            targetWidth={100}
+                            imageQuality={72}
                             sizes="36px"
                             className="object-cover object-top"
                           />

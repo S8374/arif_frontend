@@ -15,6 +15,7 @@ interface ProductSectionProps {
   showViewAll?: boolean;
   viewAllHref?: string;
   isLoading?: boolean;
+  prioritizeImages?: boolean;
   onQuickView?: (product: Product) => void;
 }
 
@@ -27,6 +28,7 @@ export function ProductSection({
   showViewAll = true,
   viewAllHref,
   isLoading = false,
+  prioritizeImages = false,
   onQuickView,
 }: ProductSectionProps) {
   const { siteConfig } = useStore();
@@ -76,10 +78,11 @@ export function ProductSection({
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5 items-stretch">
-          {visibleProducts.map((product) => (
+          {visibleProducts.map((product, index) => (
             <ProductCard
               key={product.id}
               product={product}
+              priority={Boolean(prioritizeImages && index < 4)}
               onQuickView={onQuickView}
             />
           ))}

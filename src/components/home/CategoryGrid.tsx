@@ -93,6 +93,8 @@ export function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
                     src={category.image}
                     alt={category.name}
                     fill
+                    targetWidth={280}
+                    imageQuality={76}
                     sizes="(max-width: 640px) 48vw, (max-width: 1024px) 32vw, 16vw"
                     className={`object-cover ${
                       category.slug === "ladies-bag"

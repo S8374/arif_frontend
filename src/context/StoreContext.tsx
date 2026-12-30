@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { usePathname } from "next/navigation";
 import { axiosInstance, extractApiErrorMessage } from "@/lib/axios";
+import type { ServerPublicStoreData } from "@/lib/server-store-data";
 import {
   DEFAULT_SEARCH_FILTERS,
   SearchFilterState,
@@ -115,6 +116,7 @@ export interface ToastNotification {
 
 interface StoreContextType extends BootstrapState {
   isBootstrapping: boolean;
+  isSessionLoading: boolean;
   bootstrapError: string | null;
   toast: ToastNotification | null;
   toastMessage: string | null;
@@ -155,10 +157,58 @@ const INITIAL_STATE: BootstrapState = {
   deviceId: null,
 };
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
+function buildInitialState(
+  initialPublicStore?: ServerPublicStoreData | null,
+): BootstrapState {
+  if (!initialPublicStore) return INITIAL_STATE;
+  return {
+    siteConfig: {
+      ...DEFAULT_SITE_CONFIG,
+      ...(initialPublicStore.siteConfig || {}),
+    },
+    navbarItems: Array.isArray(initialPublicStore.navbarItems)
+      ? initialPublicStore.navbarItems
+      : [],
+    marquees: Array.isArray(initialPublicStore.marquees)
+      ? initialPublicStore.marquees
+      : [],
+    heroSlides: Array.isArray(initialPublicStore.heroSlides)
+      ? initialPublicStore.heroSlides
+      : [],
+    categories: Array.isArray(initialPublicStore.categories)
+      ? initialPublicStore.categories
+      : [],
+    sections: Array.isArray(initialPublicStore.sections)
+      ? initialPublicStore.sections
+      : [],
+    products: Array.isArray(initialPublicStore.products)
+      ? initialPublicStore.products
+      : [],
+    cart: [],
+    wishlist: [],
+    orders: [],
+    activities: [],
+    user: null,
+    deviceId: null,
+  };
+}
+
+export function StoreProvider({
+  children,
+  initialPublicStore = null,
+}: {
+  children: React.ReactNode;
+  initialPublicStore?: ServerPublicStoreData | null;
+}) {
   const pathname = usePathname();
-  const [state, setState] = useState<BootstrapState>(INITIAL_STATE);
-  const [isBootstrapping, setIsBootstrapping] = useState(true);
+  const hasServerStore = Boolean(
+    initialPublicStore && initialPublicStore.siteConfig,
+  );
+  const [state, setState] = useState<BootstrapState>(() =>
+    buildInitialState(initialPublicStore),
+  );
+  const [isBootstrapping, setIsBootstrapping] = useState(!hasServerStore);
+  const [isSessionLoading, setIsSessionLoading] = useState(true);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastNotification | null>(null);
   const [searchFilters, setSearchFilters] = useState<SearchFilterState>(
@@ -232,10 +282,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Live browser favicon update (bust cache cleanly)
+      // Live browser favicon update only when href changes (avoid tearing down & re-fetching)
       const faviconTarget = `/api/favicon?v=${encodeURIComponent(
         cfg.updatedAt || `${Date.now()}`,
       )}`;
+      const currentIcon = document.head.querySelector('link[rel="icon"]');
+      if (currentIcon?.getAttribute("href") === faviconTarget) {
+        return;
+      }
+
       const existingIcons = document.head.querySelectorAll(
         'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]',
       );
@@ -291,11 +346,50 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setBootstrapError(extractApiErrorMessage(err));
     } finally {
       setIsBootstrapping(false);
+      setIsSessionLoading(false);
     }
   }, [applyDynamicTheme]);
 
   useEffect(() => {
     let active = true;
+
+    if (hasServerStore) {
+      applyDynamicTheme(state.siteConfig);
+      axiosInstance
+        .get("/store/v1/session")
+        .then((res) => {
+          if (!active) return;
+          const session = res.data?.data;
+          if (session) {
+            setState((prev) => ({
+              ...prev,
+              cart: Array.isArray(session.cart) ? session.cart : [],
+              wishlist: Array.isArray(session.wishlist)
+                ? session.wishlist
+                : [],
+              orders: Array.isArray(session.orders) ? session.orders : [],
+              activities: Array.isArray(session.activities)
+                ? session.activities
+                : [],
+              user: session.user || null,
+              deviceId: session.deviceId || null,
+            }));
+          }
+        })
+        .catch(() => {
+          // Keep SSR public catalog intact cleanly
+        })
+        .finally(() => {
+          if (active) {
+            setIsSessionLoading(false);
+          }
+        });
+
+      return () => {
+        active = false;
+      };
+    }
+
     axiosInstance
       .get("/store/v1/bootstrap")
       .then((res) => {
@@ -332,12 +426,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setBootstrapError(extractApiErrorMessage(err));
       })
       .finally(() => {
-        if (active) setIsBootstrapping(false);
+        if (active) {
+          setIsBootstrapping(false);
+          setIsSessionLoading(false);
+        }
       });
     return () => {
       active = false;
     };
-  }, [applyDynamicTheme]);
+    // Initial mount hydration only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const setCartState = useCallback((cart: CartItem[]) => {
     setState((prev) => ({ ...prev, cart }));
@@ -403,6 +502,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         ...state,
         isBootstrapping,
+        isSessionLoading,
         bootstrapError,
         toast,
         toastMessage: toast?.message ?? null,

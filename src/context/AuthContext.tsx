@@ -59,7 +59,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const { user, setUserState, refreshBootstrap, showToast, isBootstrapping } =
+  const { user, setUserState, refreshBootstrap, showToast, isSessionLoading } =
     useStore();
   const [isMutatingAuth, setIsMutatingAuth] = useState(false);
   const [lastMergedSummary, setLastMergedSummary] =
@@ -248,7 +248,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         isAuthenticated: Boolean(user),
-        isAuthLoading: isBootstrapping || isMutatingAuth,
+        isAuthLoading: isSessionLoading || isMutatingAuth,
         lastMergedSummary,
         login,
         register,

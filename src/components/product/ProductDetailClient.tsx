@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ChevronRight,
@@ -36,15 +37,25 @@ import { Footer } from "@/components/layout/Footer";
 import { FloatingContact } from "@/components/layout/FloatingContact";
 import { TrustFeaturesBar } from "@/components/home/TrustFeaturesBar";
 import { ProductCard } from "@/components/home/ProductCard";
-import { QuickViewModal } from "@/components/home/QuickViewModal";
 import { SafeImage } from "@/components/ui/SafeImage";
 import { Product, ProductReview } from "@/types/ecommerce";
+import type { ServerProductDetailPayload } from "@/lib/server-store-data";
+
+const QuickViewModal = dynamic(
+  () =>
+    import("@/components/home/QuickViewModal").then((m) => m.QuickViewModal),
+  { ssr: false },
+);
 
 interface ProductDetailClientProps {
   id: string;
+  initialData?: ServerProductDetailPayload | null;
 }
 
-export function ProductDetailClient({ id }: ProductDetailClientProps) {
+export function ProductDetailClient({
+  id,
+  initialData = null,
+}: ProductDetailClientProps) {
   const {
     addToCart,
     toggleWishlist,
@@ -64,10 +75,18 @@ export function ProductDetailClient({ id }: ProductDetailClientProps) {
 
   const cachedProduct =
     allStoreProducts.find((p) => p.slug === id || p.id === id) || null;
-  const [detailedProduct, setDetailedProduct] = useState<Product | null>(null);
-  const [relatedList, setRelatedList] = useState<Product[]>([]);
-  const [topSellingList, setTopSellingList] = useState<Product[]>([]);
-  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const [detailedProduct, setDetailedProduct] = useState<Product | null>(
+    () => initialData?.product || null,
+  );
+  const [relatedList, setRelatedList] = useState<Product[]>(
+    () => initialData?.relatedProducts || [],
+  );
+  const [topSellingList, setTopSellingList] = useState<Product[]>(
+    () => initialData?.topSellingProducts || [],
+  );
+  const [loadedId, setLoadedId] = useState<string | null>(
+    initialData?.product ? id : null,
+  );
   const [selectedImageState, setSelectedImageState] = useState<{
     forId: string;
     url: string;
@@ -108,7 +127,9 @@ export function ProductDetailClient({ id }: ProductDetailClientProps) {
   const [questionText, setQuestionText] = useState("");
   const [isSubmittingQuestion, setIsSubmittingQuestion] = useState(false);
 
-  const [reviewsList, setReviewsList] = useState<ProductReview[]>([]);
+  const [reviewsList, setReviewsList] = useState<ProductReview[]>(
+    () => initialData?.product?.reviews || [],
+  );
   const [isReviewFormOpen, setIsReviewFormOpen] = useState(false);
   const [newReviewName, setNewReviewName] = useState("");
   const [newReviewRating, setNewReviewRating] = useState(5);
@@ -433,6 +454,8 @@ export function ProductDetailClient({ id }: ProductDetailClientProps) {
                       src={img}
                       alt={`${product.name} view ${idx + 1}`}
                       fill
+                      targetWidth={140}
+                      imageQuality={74}
                       sizes="80px"
                       className="object-cover object-top"
                     />
@@ -447,6 +470,8 @@ export function ProductDetailClient({ id }: ProductDetailClientProps) {
                 alt={product.name}
                 fill
                 priority
+                targetWidth={820}
+                imageQuality={82}
                 sizes="(max-width: 1024px) 100vw, 45vw"
                 className={`object-cover ${
                   product.category.toLowerCase().includes("bag")
@@ -564,6 +589,8 @@ export function ProductDetailClient({ id }: ProductDetailClientProps) {
                               src={variant.image}
                               alt={variant.name}
                               fill
+                              targetWidth={160}
+                              imageQuality={75}
                               sizes="76px"
                               className="object-cover object-top group-hover/item:scale-105 transition-transform duration-300"
                             />
@@ -1209,10 +1236,12 @@ export function ProductDetailClient({ id }: ProductDetailClientProps) {
         </div>
       )}
 
-      <QuickViewModal
-        product={quickViewProduct}
-        onClose={() => setQuickViewProduct(null)}
-      />
+      {quickViewProduct && (
+        <QuickViewModal
+          product={quickViewProduct}
+          onClose={() => setQuickViewProduct(null)}
+        />
+      )}
       <TrustFeaturesBar />
       <FloatingContact />
       <Footer />
