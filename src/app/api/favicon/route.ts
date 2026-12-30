@@ -55,9 +55,13 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // 2. External image URL
-    if (/^https?:\/\//i.test(target)) {
-      const remoteRes = await fetch(target, {
+    // 2. Uploaded backend media asset or external image URL
+    if (target.startsWith("/api/backend/") || /^https?:\/\//i.test(target)) {
+      const { getBackendBaseUrl } = await import("@/lib/backend-url");
+      const resolvedUrl = target.startsWith("/api/backend/")
+        ? `${getBackendBaseUrl()}/${target.replace(/^\/api\/backend\//, "")}`
+        : target;
+      const remoteRes = await fetch(resolvedUrl, {
         next: { revalidate: 300 },
         signal: AbortSignal.timeout(3000),
       });

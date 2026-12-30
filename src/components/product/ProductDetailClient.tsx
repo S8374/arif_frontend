@@ -95,6 +95,10 @@ export function ProductDetailClient({
     forId: string;
     size: string;
   } | null>(null);
+  const [selectedColorState, setSelectedColorState] = useState<{
+    forId: string;
+    name: string;
+  } | null>(null);
 
   const product = detailedProduct || cachedProduct;
   const isLoadingDetail = loadedId !== id;
@@ -108,6 +112,14 @@ export function ProductDetailClient({
       : product?.sizes?.[0] || "৫২";
   const setSelectedSize = (size: string) =>
     setSelectedSizeState({ forId: id, size });
+  const selectedColor =
+    selectedColorState?.forId === id
+      ? selectedColorState.name
+      : product?.colors?.find((c) => c.inStock !== false)?.name ||
+        product?.colors?.[0]?.name ||
+        "";
+  const setSelectedColor = (name: string) =>
+    setSelectedColorState({ forId: id, name });
   const [selectedOptionIdx, setSelectedOptionIdx] = useState<number>(0);
   const [quantity, setQuantity] = useState(1);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -295,6 +307,7 @@ export function ProductDetailClient({
   const handleAddToCartOnly = () => {
     void addToCart(product, quantity, {
       selectedSize,
+      ...(selectedColor ? { selectedColor } : {}),
       selectedOption: activeOption.label,
       unitPrice: currentPrice,
     });
@@ -303,6 +316,7 @@ export function ProductDetailClient({
   const handleOrderNow = async () => {
     await addToCart(product, quantity, {
       selectedSize,
+      ...(selectedColor ? { selectedColor } : {}),
       selectedOption: activeOption.label,
       unitPrice: currentPrice,
     });
@@ -314,7 +328,7 @@ export function ProductDetailClient({
     "",
   );
   const whatsappMessage = encodeURIComponent(
-    `আসসালামু আলাইকুম, আমি "${product.name}" অর্ডার করতে চাচ্ছি।\nসাইজ: ${selectedSize}\nসেট অপশন: ${activeOption.label}\nমূল্য: Tk ${currentPrice}`
+    `আসসালামু আলাইকুম, আমি "${product.name}" অর্ডার করতে চাচ্ছি।\n${selectedColor ? `কালার: ${selectedColor}\n` : ""}সাইজ: ${selectedSize}\nসেট অপশন: ${activeOption.label}\nমূল্য: Tk ${currentPrice}`
   );
 
   const toggleAccordion = (key: "desc" | "info" | "reviews") => {
@@ -503,9 +517,30 @@ export function ProductDetailClient({
 
           {/* RIGHT COLUMN: Clean Product Details, Clean Swatch Switcher, Compact Trust Bar */}
           <div className="lg:col-span-6 space-y-4">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#141917] leading-snug">
-              {product.name}
-            </h1>
+            <div className="space-y-1.5">
+              {(product.sku || product.subcategory || product.fabric) && (
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-gray-500">
+                  {product.subcategory && (
+                    <span className="px-2 py-0.5 rounded bg-[#f4f7f5] text-[#023F2F]">
+                      {product.subcategory}
+                    </span>
+                  )}
+                  {product.fabric && (
+                    <span className="px-2 py-0.5 rounded bg-[#fbf6ea] text-[#8a6318]">
+                      {product.fabric}
+                    </span>
+                  )}
+                  {product.sku && (
+                    <span className="font-mono text-gray-400">
+                      SKU: {product.sku}
+                    </span>
+                  )}
+                </div>
+              )}
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#141917] leading-snug">
+                {product.name}
+              </h1>
+            </div>
 
             {/* Price Row */}
             <div className="flex items-baseline gap-2.5">
@@ -621,6 +656,40 @@ export function ProductDetailClient({
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
+                </div>
+              </div>
+            )}
+
+            {/* Color Options Selector */}
+            {Array.isArray(product.colors) && product.colors.length > 0 && (
+              <div className="space-y-2 pt-0.5">
+                <span className="text-xs font-semibold text-gray-800 block">
+                  কালার: {selectedColor}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {product.colors.map((c) => {
+                    const isPicked = selectedColor === c.name;
+                    const oos = c.inStock === false;
+                    return (
+                      <button
+                        key={c.name}
+                        type="button"
+                        disabled={oos}
+                        onClick={() => setSelectedColor(c.name)}
+                        className={`h-9 px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                          isPicked
+                            ? "border-[#023F2F] bg-[#eff6f3] text-[#023F2F] ring-1 ring-[#023F2F]/25"
+                            : "border-gray-300 bg-white text-gray-700 hover:border-[#023F2F]"
+                        }`}
+                      >
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                          style={{ backgroundColor: c.hex || "#023F2F" }}
+                        />
+                        <span>{c.name}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -747,8 +816,14 @@ export function ProductDetailClient({
             <div className="space-y-2 pt-1">
               <div className="flex items-center justify-between text-xs font-semibold text-[#023F2F]">
                 <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-xs bg-[#023F2F] inline-block" />
-                  In stock • Ready to ship
+                  <span
+                    className={`w-2 h-2 rounded-xs inline-block ${
+                      product.inStock === false ? "bg-amber-500" : "bg-[#023F2F]"
+                    }`}
+                  />
+                  {product.inStock === false
+                    ? "Out of stock • Pre-order via WhatsApp"
+                    : "In stock • Ready to ship"}
                 </span>
                 <button
                   type="button"
@@ -863,22 +938,43 @@ export function ProductDetailClient({
               <div className="p-5 sm:p-6 bg-white">
                 <table className="w-full max-w-2xl text-xs sm:text-sm border border-gray-200 rounded-lg overflow-hidden">
                   <tbody className="divide-y divide-gray-200">
-                    {product.specifications &&
-                      Object.entries(product.specifications).map(
-                        ([key, val], idx) => (
-                          <tr
-                            key={idx}
-                            className={
-                              idx % 2 === 0 ? "bg-[#f9fbfa]" : "bg-white"
-                            }
-                          >
-                            <td className="py-2.5 px-4 font-bold text-[#023F2F] w-1/3">
-                              {key}
-                            </td>
-                            <td className="py-2.5 px-4 text-gray-600">{val}</td>
-                          </tr>
-                        )
-                      )}
+                    {Object.entries({
+                      ...(product.specifications || {}),
+                      ...(product.fabric && !product.specifications?.Fabric
+                        ? { Fabric: product.fabric }
+                        : {}),
+                      ...(product.sku && !product.specifications?.SKU
+                        ? { SKU: product.sku }
+                        : {}),
+                      ...(product.sizes?.length &&
+                      !product.specifications?.Sizes &&
+                      !product.specifications?.["Lengths Available"]
+                        ? {
+                            [product.sizeLabel || "Sizes"]:
+                              product.sizes.join(", "),
+                          }
+                        : {}),
+                      ...(product.colors?.length &&
+                      !product.specifications?.Colors
+                        ? {
+                            Colors: product.colors.map((c) => c.name).join(", "),
+                          }
+                        : {}),
+                    }).map(([key, val], idx) => (
+                      <tr
+                        key={idx}
+                        className={
+                          idx % 2 === 0 ? "bg-[#f9fbfa]" : "bg-white"
+                        }
+                      >
+                        <td className="py-2.5 px-4 font-bold text-[#023F2F] w-1/3">
+                          {key}
+                        </td>
+                        <td className="py-2.5 px-4 text-gray-600">
+                          {String(val)}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

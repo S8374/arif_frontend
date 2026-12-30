@@ -13,7 +13,7 @@ import {
   Gift,
 } from "lucide-react";
 import { SiteConfig, TrustFeatureItem } from "@/types/ecommerce";
-import { readImageFileAsDataUrl } from "./adminTypes";
+import { uploadAdminImageFile } from "./adminTypes";
 
 interface AdminBrandingTabProps {
   siteConfig: SiteConfig;
@@ -43,16 +43,26 @@ export function AdminBrandingTab({
   const [faviconUploadError, setFaviconUploadError] = useState<string | null>(
     null,
   );
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingFavicon, setUploadingFavicon] = useState(false);
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadError(null);
+    setUploadingLogo(true);
     try {
-      const dataUrl = await readImageFileAsDataUrl(file);
-      setForm((prev) => ({ ...prev, logoUrl: dataUrl }));
+      const url = await uploadAdminImageFile(file, {
+        maxWidth: 420,
+        quality: 0.9,
+        preservePng: true,
+      });
+      setForm((prev) => ({ ...prev, logoUrl: url }));
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Logo upload failed");
+    } finally {
+      setUploadingLogo(false);
+      e.target.value = "";
     }
   };
 
@@ -62,13 +72,21 @@ export function AdminBrandingTab({
     const file = e.target.files?.[0];
     if (!file) return;
     setFaviconUploadError(null);
+    setUploadingFavicon(true);
     try {
-      const dataUrl = await readImageFileAsDataUrl(file);
-      setForm((prev) => ({ ...prev, faviconUrl: dataUrl }));
+      const url = await uploadAdminImageFile(file, {
+        maxWidth: 256,
+        quality: 0.92,
+        preservePng: true,
+      });
+      setForm((prev) => ({ ...prev, faviconUrl: url }));
     } catch (err) {
       setFaviconUploadError(
         err instanceof Error ? err.message : "Favicon upload failed",
       );
+    } finally {
+      setUploadingFavicon(false);
+      e.target.value = "";
     }
   };
 
@@ -169,11 +187,16 @@ export function AdminBrandingTab({
                 className="h-16 object-contain"
               />
               <label className="h-8 px-3 rounded-lg bg-white border border-gray-300 hover:border-[#023F2F] text-xs font-semibold text-gray-700 inline-flex items-center gap-1.5 cursor-pointer">
-                <Upload className="w-3.5 h-3.5 text-[#023F2F]" />
-                <span>Upload Logo File</span>
+                {uploadingLogo ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#023F2F]" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5 text-[#023F2F]" />
+                )}
+                <span>{uploadingLogo ? "Uploading..." : "Upload Logo File"}</span>
                 <input
                   type="file"
                   accept="image/*"
+                  disabled={uploadingLogo}
                   onChange={handleLogoUpload}
                   className="hidden"
                 />
@@ -222,11 +245,20 @@ export function AdminBrandingTab({
                 />
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <label className="h-7 px-2.5 rounded-lg bg-white border border-gray-300 hover:border-[#023F2F] text-[11px] font-semibold text-gray-700 inline-flex items-center gap-1.5 cursor-pointer">
-                    <Upload className="w-3 h-3 text-[#023F2F]" />
-                    <span>Upload Favicon (.png/.ico/.svg)</span>
+                    {uploadingFavicon ? (
+                      <Loader2 className="w-3 h-3 animate-spin text-[#023F2F]" />
+                    ) : (
+                      <Upload className="w-3 h-3 text-[#023F2F]" />
+                    )}
+                    <span>
+                      {uploadingFavicon
+                        ? "Uploading..."
+                        : "Upload Favicon (.png/.ico/.svg)"}
+                    </span>
                     <input
                       type="file"
                       accept="image/*"
+                      disabled={uploadingFavicon}
                       onChange={handleFaviconUpload}
                       className="hidden"
                     />

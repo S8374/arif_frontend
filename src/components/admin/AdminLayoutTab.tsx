@@ -26,7 +26,10 @@ import {
   SiteConfig,
   SlideItem,
 } from "@/types/ecommerce";
-import { readImageFileAsDataUrl } from "./adminTypes";
+import {
+  uploadAdminImageBatch,
+  uploadAdminImageFile,
+} from "./adminTypes";
 
 interface AdminLayoutTabProps {
   siteConfig: SiteConfig;
@@ -1207,12 +1210,17 @@ export function AdminLayoutTab({
                       const file = e.target.files?.[0];
                       if (file) {
                         try {
-                          const url = await readImageFileAsDataUrl(file);
+                          const url = await uploadAdminImageFile(file, {
+                            maxWidth: 1400,
+                            quality: 0.85,
+                          });
                           setSlideImgUrl(url);
                         } catch (err) {
                           alert(
                             err instanceof Error ? err.message : "Upload failed",
                           );
+                        } finally {
+                          e.target.value = "";
                         }
                       }
                     }}
@@ -1224,15 +1232,48 @@ export function AdminLayoutTab({
             {slideLayoutMode === "split_text" && (
               <div>
                 <label className="block font-bold text-gray-700 mb-1">
-                  2nd &amp; 3rd Showcase URLs (Optional)
+                  2nd &amp; 3rd Showcase Images (Optional)
                 </label>
-                <input
-                  type="text"
-                  value={slideExtraImages}
-                  onChange={(e) => setSlideExtraImages(e.target.value)}
-                  placeholder="url2, url3"
-                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={slideExtraImages}
+                    onChange={(e) => setSlideExtraImages(e.target.value)}
+                    placeholder="url2, url3 অথবা ডানদিকে আপলোড করুন"
+                    className="flex-1 h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                  />
+                  <label className="h-9 px-3 bg-white border border-gray-300 rounded-lg flex items-center gap-1 cursor-pointer font-semibold text-[#023F2F]">
+                    <Upload className="w-3.5 h-3.5 text-[#023F2F]" />
+                    <span>Multi</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={async (e) => {
+                        const list = Array.from(e.target.files || []);
+                        if (list.length === 0) return;
+                        try {
+                          const urls = await uploadAdminImageBatch(list.slice(0, 3), {
+                            maxWidth: 720,
+                            quality: 0.84,
+                          });
+                          const existing = slideExtraImages
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter(Boolean);
+                          setSlideExtraImages([...existing, ...urls].join(", "));
+                        } catch (err) {
+                          alert(
+                            err instanceof Error ? err.message : "Upload failed",
+                          );
+                        } finally {
+                          e.target.value = "";
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
             )}
 

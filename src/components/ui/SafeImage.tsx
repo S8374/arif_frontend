@@ -23,7 +23,11 @@ function optimizeImageUrl(
   if (!rawUrl) {
     return { url: rawUrl, isDirectCdnOrInline: false };
   }
-  if (rawUrl.startsWith("data:") || rawUrl.startsWith("blob:")) {
+  if (
+    rawUrl.startsWith("data:") ||
+    rawUrl.startsWith("blob:") ||
+    rawUrl.startsWith("/api/backend/")
+  ) {
     return { url: rawUrl, isDirectCdnOrInline: true };
   }
   if (/^https?:\/\//i.test(rawUrl)) {

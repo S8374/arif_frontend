@@ -66,6 +66,16 @@ async function proxyRequest(
       }
     }
 
+    const cacheControl = backendResponse.headers.get("cache-control");
+    const isCacheablePublic =
+      setCookies.length === 0 &&
+      (joinedPath.startsWith("store/v1/media/") ||
+        joinedPath === "store/v1/public-bootstrap" ||
+        joinedPath === "store/v1/site-config");
+    if (cacheControl && isCacheablePublic) {
+      responseHeaders.set("cache-control", cacheControl);
+    }
+
     const payload = await backendResponse.arrayBuffer();
     return new NextResponse(payload, {
       status: backendResponse.status,

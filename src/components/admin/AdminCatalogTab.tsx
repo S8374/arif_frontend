@@ -14,9 +14,24 @@ import {
   Star,
   MessageSquarePlus,
   CheckCircle2,
+  ImagePlus,
+  ChevronLeft,
+  ChevronRight,
+  Tags,
+  Layers,
+  ListChecks,
 } from "lucide-react";
-import { CategoryItem, Product } from "@/types/ecommerce";
-import { AdminReviewRecord, readImageFileAsDataUrl } from "./adminTypes";
+import {
+  CategoryItem,
+  Product,
+  ProductColor,
+  ProductPackageOption,
+} from "@/types/ecommerce";
+import {
+  AdminReviewRecord,
+  uploadAdminImageBatch,
+  uploadAdminImageFile,
+} from "./adminTypes";
 
 interface AdminCatalogTabProps {
   categories: CategoryItem[];
@@ -56,35 +71,96 @@ export function AdminCatalogTab({
   );
   const [catOrder, setCatOrder] = useState(10);
 
-  // Product modal / form state
+  // Product modal / full form state
   const [showProductForm, setShowProductForm] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [productSearch, setProductSearch] = useState("");
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [uploadingCatImg, setUploadingCatImg] = useState(false);
+  const [uploadErrorMsg, setUploadErrorMsg] = useState<string | null>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
 
   const [pName, setPName] = useState("");
+  const [pSlug, setPSlug] = useState("");
+  const [pSku, setPSku] = useState("");
   const [pCategoryId, setPCategoryId] = useState("");
+  const [pSubcategory, setPSubcategory] = useState("");
   const [pPrice, setPPrice] = useState(1050);
-  const [pOrigPrice, setPOrigPrice] = useState(1450);
+  const [pOrigPrice, setPOrigPrice] = useState<string>("1450");
+  const [pPriceMax, setPPriceMax] = useState<string>("");
+  const [pDiscountPct, setPDiscountPct] = useState<string>("");
   const [pStock, setPStock] = useState(25);
+  const [pInStock, setPInStock] = useState(true);
+  const [pIsActive, setPIsActive] = useState(true);
+  const [pViewerCount, setPViewerCount] = useState(36);
   const [pFabric, setPFabric] = useState("Original Dubai Cherry");
-  const [pImage, setPImage] = useState("");
+
+  // Multi-image gallery (index 0 is primary cover image)
+  const [pGallery, setPGallery] = useState<string[]>([]);
+  const [pImageUrlInput, setPImageUrlInput] = useState("");
+
+  // Sizes, package options & colors
+  const [pSizeLabel, setPSizeLabel] = useState("লং সাইজ");
   const [pSizes, setPSizes] = useState("৫০, ৫২, ৫৪, ৫৬");
+  const [pPackageOptions, setPPackageOptions] = useState<ProductPackageOption[]>([
+    { label: "শুধু বোরকা", price: 1050 },
+    { label: "হিজাব সহ", price: 1250 },
+  ]);
+  const [pColors, setPColors] = useState<ProductColor[]>([]);
+
+  // Rich editorial & specifications
+  const [pShortHeadline, setPShortHeadline] = useState("");
+  const [pHighlightsText, setPHighlightsText] = useState("");
   const [pDesc, setPDesc] = useState("");
+  const [pTagsText, setPTagsText] = useState("New Arrival 2026, SMRI Collection");
+  const [pSpecs, setPSpecs] = useState<Array<{ key: string; value: string }>>([
+    { key: "Fabric", value: "Original Dubai Cherry" },
+    { key: "Work", value: "Premium Embroidery & Stone" },
+    { key: "Lengths Available", value: "50, 52, 54, 56" },
+  ]);
+
   const [pIsNew, setPIsNew] = useState(true);
   const [pIsTopSelling, setPIsTopSelling] = useState(false);
   const [pIsFeatured, setPIsFeatured] = useState(false);
 
   const openNewProductForm = () => {
     setEditingProductId(null);
+    setUploadErrorMsg(null);
     setPName("");
+    setPSlug("");
+    setPSku("");
     setPCategoryId(categories[0]?.id || "");
+    setPSubcategory("");
     setPPrice(1050);
-    setPOrigPrice(1450);
+    setPOrigPrice("1450");
+    setPPriceMax("");
+    setPDiscountPct("");
     setPStock(25);
+    setPInStock(true);
+    setPIsActive(true);
+    setPViewerCount(36);
     setPFabric("Original Dubai Cherry");
-    setPImage("");
+    setPGallery([]);
+    setPImageUrlInput("");
+    setPSizeLabel("লং সাইজ");
     setPSizes("৫০, ৫২, ৫৪, ৫৬");
+    setPPackageOptions([
+      { label: "শুধু বোরকা", price: 1050 },
+      { label: "হিজাব সহ", price: 1250 },
+    ]);
+    setPColors([]);
+    setPShortHeadline("");
+    setPHighlightsText(
+      "অরিজিনাল দুবাই চেরি ফেব্রিক\nনিখুঁত এমব্রয়ডারি ও স্টোন ওয়ার্ক\n৫০ / ৬০ ইঞ্চি ফ্লোয়িং ঘেরের ডিজাইন",
+    );
     setPDesc("");
+    setPTagsText("New Arrival 2026, SMRI Collection");
+    setPSpecs([
+      { key: "Fabric", value: "Original Dubai Cherry" },
+      { key: "Work", value: "Premium Embroidery & Stone" },
+      { key: "Lengths Available", value: "50, 52, 54, 56" },
+      { key: "Origin", value: "Imported Dubai Material" },
+    ]);
     setPIsNew(true);
     setPIsTopSelling(false);
     setPIsFeatured(false);
@@ -93,19 +169,115 @@ export function AdminCatalogTab({
 
   const openEditProductForm = (p: Product) => {
     setEditingProductId(p.id);
+    setUploadErrorMsg(null);
     setPName(p.name);
+    setPSlug(p.slug || "");
+    setPSku(p.sku || "");
     setPCategoryId(p.categoryId || categories[0]?.id || "");
+    setPSubcategory(p.subcategory || "");
     setPPrice(p.price);
-    setPOrigPrice(p.originalPrice || p.price);
+    setPOrigPrice(p.originalPrice ? String(p.originalPrice) : "");
+    setPPriceMax(p.priceMax ? String(p.priceMax) : "");
+    setPDiscountPct(
+      typeof p.discountPercentage === "number"
+        ? String(p.discountPercentage)
+        : "",
+    );
     setPStock(p.stockCount ?? 25);
+    setPInStock(p.inStock !== false);
+    setPIsActive(p.isActive !== false);
+    setPViewerCount(p.viewerCount ?? 36);
     setPFabric(p.fabric || "");
-    setPImage(p.image);
+
+    const combined = Array.from(
+      new Set([p.image, ...(p.images || [])].map((x) => (x || "").trim()).filter(Boolean)),
+    );
+    setPGallery(combined);
+    setPImageUrlInput("");
+
+    setPSizeLabel(p.sizeLabel || "লং সাইজ");
     setPSizes((p.sizes || ["৫০", "৫২", "৫৪", "৫৬"]).join(", "));
+    setPPackageOptions(
+      Array.isArray(p.packageOptions) && p.packageOptions.length > 0
+        ? p.packageOptions.map((o) => ({
+            label: String(o.label || ""),
+            price: Number(o.price) || p.price,
+          }))
+        : [],
+    );
+    setPColors(
+      Array.isArray(p.colors)
+        ? p.colors.map((c) => ({
+            name: String(c.name || ""),
+            hex: String(c.hex || "#023F2F"),
+            inStock: c.inStock !== false,
+          }))
+        : [],
+    );
+    setPShortHeadline(p.shortHeadline || "");
+    setPHighlightsText((p.bengaliHighlights || []).join("\n"));
     setPDesc(p.description || "");
+    setPTagsText((p.tags || []).join(", "));
+
+    const specPairs = p.specifications
+      ? Object.entries(p.specifications).map(([key, value]) => ({
+          key,
+          value: String(value ?? ""),
+        }))
+      : [];
+    setPSpecs(specPairs);
+
     setPIsNew(Boolean(p.isNew));
     setPIsTopSelling(Boolean(p.isTopSelling));
     setPIsFeatured(Boolean(p.isFeatured));
     setShowProductForm(true);
+  };
+
+  const handleGalleryFiles = async (files: File[]) => {
+    if (!files.length) return;
+    setUploadErrorMsg(null);
+    setUploadingImages(true);
+    try {
+      const urls = await uploadAdminImageBatch(files.slice(0, 10), {
+        maxWidth: 960,
+        quality: 0.84,
+      });
+      setPGallery((prev) => Array.from(new Set([...prev, ...urls])));
+    } catch (err) {
+      setUploadErrorMsg(
+        err instanceof Error ? err.message : "ইমেজ আপলোড ব্যর্থ হয়েছে",
+      );
+    } finally {
+      setUploadingImages(false);
+    }
+  };
+
+  const handleAddGalleryUrl = () => {
+    const clean = pImageUrlInput.trim();
+    if (!clean) return;
+    setPGallery((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+    setPImageUrlInput("");
+    setUploadErrorMsg(null);
+  };
+
+  const moveGalleryImage = (idx: number, dir: -1 | 1) => {
+    const targetIdx = idx + dir;
+    setPGallery((prev) => {
+      if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(idx, 1);
+      next.splice(targetIdx, 0, moved);
+      return next;
+    });
+  };
+
+  const setAsCoverImage = (idx: number) => {
+    setPGallery((prev) => {
+      if (idx <= 0 || idx >= prev.length) return prev;
+      const next = [...prev];
+      const [picked] = next.splice(idx, 1);
+      return [picked, ...next];
+    });
   };
 
   const handleAddCategory = async (e: React.FormEvent) => {
@@ -137,27 +309,96 @@ export function AdminCatalogTab({
 
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pName.trim() || !pCategoryId || !pImage.trim()) return;
+    const pendingUrl = pImageUrlInput.trim();
+    const finalGallery =
+      pendingUrl && !pGallery.includes(pendingUrl)
+        ? [...pGallery, pendingUrl]
+        : pGallery;
+
+    if (!pName.trim() || !pCategoryId) return;
+    if (finalGallery.length === 0) {
+      setUploadErrorMsg("কমপক্ষে ১টি প্রোডাক্ট ইমেজ আপলোড করুন বা URL দিন");
+      return;
+    }
+
     setBusy(true);
     try {
+      const numericPrice = Math.max(1, Number(pPrice) || 100);
+      const numericOrig = pOrigPrice.trim() ? Number(pOrigPrice) : null;
+      const numericMax = pPriceMax.trim() ? Number(pPriceMax) : null;
+      const explicitDisc = pDiscountPct.trim()
+        ? Math.min(99, Math.max(0, Number(pDiscountPct)))
+        : numericOrig && numericOrig > numericPrice
+          ? Math.round(((numericOrig - numericPrice) / numericOrig) * 100)
+          : null;
+
       const sizeArray = pSizes
         .split(",")
         .map((s) => s.trim())
         .filter(Boolean);
 
-      const payload = {
+      const highlightsArray = pHighlightsText
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      const tagsArray = pTagsText
+        .split(",")
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+      const cleanPackages = pPackageOptions
+        .filter((o) => o.label.trim() && Number(o.price) > 0)
+        .map((o) => ({
+          label: o.label.trim(),
+          price: Math.round(Number(o.price)),
+        }));
+
+      const cleanColors = pColors
+        .filter((c) => c.name.trim())
+        .map((c) => ({
+          name: c.name.trim(),
+          hex: c.hex.trim() || "#023F2F",
+          inStock: c.inStock !== false,
+        }));
+
+      const specsRecord: Record<string, string> = {};
+      for (const row of pSpecs) {
+        const k = row.key.trim();
+        const v = row.value.trim();
+        if (k && v) {
+          specsRecord[k] = v;
+        }
+      }
+
+      const payload: Record<string, unknown> = {
         name: pName.trim(),
+        ...(pSlug.trim() ? { slug: pSlug.trim() } : {}),
         categoryId: pCategoryId,
-        price: Number(pPrice) || 100,
+        subcategory: pSubcategory.trim() || null,
+        sku: pSku.trim() || null,
+        price: numericPrice,
+        priceMax: numericMax && numericMax > numericPrice ? numericMax : null,
         originalPrice:
-          Number(pOrigPrice) > Number(pPrice) ? Number(pOrigPrice) : null,
-        stockCount: Number(pStock) || 0,
-        inStock: (Number(pStock) || 0) > 0,
+          numericOrig && numericOrig > numericPrice ? numericOrig : null,
+        discountPercentage: explicitDisc,
+        image: finalGallery[0],
+        images: finalGallery,
+        stockCount: Math.max(0, Number(pStock) || 0),
+        inStock: pInStock && (Number(pStock) || 0) > 0,
+        isActive: pIsActive,
+        viewerCount: Math.max(0, Number(pViewerCount) || 0),
         fabric: pFabric.trim() || null,
-        image: pImage.trim(),
-        images: [pImage.trim()],
+        sizeLabel: pSizeLabel.trim() || "লং সাইজ",
         sizes: sizeArray.length > 0 ? sizeArray : ["Free Size"],
+        packageOptions: cleanPackages.length > 0 ? cleanPackages : null,
+        colors: cleanColors.length > 0 ? cleanColors : null,
+        shortHeadline: pShortHeadline.trim() || null,
+        bengaliHighlights: highlightsArray,
         description: pDesc.trim() || null,
+        tags: tagsArray,
+        specifications:
+          Object.keys(specsRecord).length > 0 ? specsRecord : null,
         isNew: pIsNew,
         isTopSelling: pIsTopSelling,
         isFeatured: pIsFeatured,
@@ -286,19 +527,33 @@ export function AdminCatalogTab({
                 className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
               />
             </div>
-            <label className="h-9 px-2.5 bg-white border border-gray-300 rounded-lg flex items-center cursor-pointer">
-              <Upload className="w-3.5 h-3.5 text-[#023F2F]" />
+            <label className="h-9 px-2.5 bg-white border border-gray-300 hover:border-[#023F2F] rounded-lg flex items-center gap-1 cursor-pointer">
+              {uploadingCatImg ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#023F2F]" />
+              ) : (
+                <Upload className="w-3.5 h-3.5 text-[#023F2F]" />
+              )}
               <input
                 type="file"
                 accept="image/*"
+                disabled={uploadingCatImg}
                 className="hidden"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
                   if (f) {
+                    setUploadingCatImg(true);
                     try {
-                      setCatImage(await readImageFileAsDataUrl(f));
+                      setCatImage(
+                        await uploadAdminImageFile(f, {
+                          maxWidth: 600,
+                          quality: 0.84,
+                        }),
+                      );
                     } catch (err) {
                       alert(err instanceof Error ? err.message : "Upload failed");
+                    } finally {
+                      setUploadingCatImg(false);
+                      e.target.value = "";
                     }
                   }
                 }}
@@ -433,6 +688,7 @@ export function AdminCatalogTab({
               </button>
             </div>
 
+            {/* A. Core Info */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
                 <label className="block font-bold mb-1">Product Name *</label>
@@ -441,6 +697,7 @@ export function AdminCatalogTab({
                   required
                   value={pName}
                   onChange={(e) => setPName(e.target.value)}
+                  placeholder="যেমন: Humayra Pearl Sleeve Borka"
                   className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
                 />
               </div>
@@ -460,100 +717,646 @@ export function AdminCatalogTab({
                 </select>
               </div>
               <div>
+                <label className="block font-bold mb-1">
+                  Subcategory (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={pSubcategory}
+                  onChange={(e) => setPSubcategory(e.target.value)}
+                  placeholder="যেমন: Dubai Cherry Abaya"
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div>
                 <label className="block font-bold mb-1">Fabric / Material</label>
                 <input
                   type="text"
                   value={pFabric}
                   onChange={(e) => setPFabric(e.target.value)}
+                  placeholder="Original Dubai Cherry"
                   className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Sale Price (Tk) *</label>
+                <label className="block font-bold mb-1">SKU / Product Code</label>
                 <input
-                  type="number"
-                  required
-                  value={pPrice}
-                  onChange={(e) => setPPrice(Number(e.target.value) || 0)}
+                  type="text"
+                  value={pSku}
+                  onChange={(e) => setPSku(e.target.value)}
+                  placeholder="SMRI-ABY-01"
                   className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Original Price (Tk)</label>
+                <label className="block font-bold mb-1">
+                  URL Slug (Optional)
+                </label>
                 <input
-                  type="number"
-                  value={pOrigPrice}
-                  onChange={(e) => setPOrigPrice(Number(e.target.value) || 0)}
-                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                  type="text"
+                  value={pSlug}
+                  onChange={(e) => setPSlug(e.target.value)}
+                  placeholder="auto-generated-from-name"
+                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-mono"
                 />
               </div>
-              <div>
-                <label className="block font-bold mb-1">Stock Count</label>
-                <input
-                  type="number"
-                  value={pStock}
-                  onChange={(e) => setPStock(Number(e.target.value) || 0)}
-                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
-                />
-              </div>
+            </div>
 
-              <div className="sm:col-span-2 flex gap-2 items-end">
-                <div className="flex-1">
-                  <label className="block font-bold mb-1">Image URL *</label>
+            {/* B. Pricing, Stock & Viewers */}
+            <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-3">
+              <p className="font-bold text-[#023F2F] flex items-center gap-1.5">
+                <Tags className="w-3.5 h-3.5 text-[#CD9D3B]" />
+                <span>Pricing, Stock &amp; Social Proof</span>
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Sale Price (Tk) *</label>
                   <input
-                    type="text"
+                    type="number"
                     required
-                    value={pImage}
-                    onChange={(e) => setPImage(e.target.value)}
+                    min={1}
+                    value={pPrice}
+                    onChange={(e) => setPPrice(Number(e.target.value) || 0)}
                     className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
                   />
                 </div>
-                <label className="h-9 px-3 bg-white border border-gray-300 rounded-lg flex items-center gap-1 cursor-pointer">
-                  <Upload className="w-3.5 h-3.5 text-[#023F2F]" />
-                  <span>Upload</span>
+                <div>
+                  <label className="block font-bold mb-1">Original Price (Tk)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={pOrigPrice}
+                    onChange={(e) => setPOrigPrice(e.target.value)}
+                    placeholder="1550"
+                    className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Max Range (Tk)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={pPriceMax}
+                    onChange={(e) => setPPriceMax(e.target.value)}
+                    placeholder="Optional range"
+                    className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Discount %</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={99}
+                    value={pDiscountPct}
+                    onChange={(e) => setPDiscountPct(e.target.value)}
+                    placeholder="Auto"
+                    className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Stock Count</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={pStock}
+                    onChange={(e) => setPStock(Number(e.target.value) || 0)}
+                    className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Live Viewers</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={pViewerCount}
+                    onChange={(e) => setPViewerCount(Number(e.target.value) || 0)}
+                    className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* C. Professional Gallery Uploader */}
+            <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-bold text-[#023F2F] flex items-center gap-1.5">
+                    <ImagePlus className="w-4 h-4 text-[#CD9D3B]" />
+                    <span>
+                      Product Images &amp; Gallery ({pGallery.length}টি ইমেজ) *
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-gray-500">
+                    ১ম ছবিটি কভার হিসেবে দেখানো হবে। একসাথে একাধিক ছবি আপলোড (Auto-WebP অপ্টিমাইজড) অথবা URL যোগ করুন।
+                  </p>
+                </div>
+
+                <label className="h-9 px-3.5 bg-[#023F2F] hover:bg-[#01291e] text-white font-bold rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition-colors">
+                  {uploadingImages ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5 text-[#CD9D3B]" />
+                  )}
+                  <span>
+                    {uploadingImages ? "Uploading..." : "Upload Photos"}
+                  </span>
                   <input
                     type="file"
                     accept="image/*"
+                    multiple
+                    disabled={uploadingImages}
                     className="hidden"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        try {
-                          setPImage(await readImageFileAsDataUrl(f));
-                        } catch (err) {
-                          alert(err instanceof Error ? err.message : "Upload failed");
-                        }
-                      }
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      void handleGalleryFiles(files);
+                      e.target.value = "";
                     }}
                   />
                 </label>
               </div>
 
-              <div>
-                <label className="block font-bold mb-1">
-                  Sizes (comma separated)
-                </label>
-                <input
-                  type="text"
-                  value={pSizes}
-                  onChange={(e) => setPSizes(e.target.value)}
-                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
-                />
+              {/* Dropzone & URL Add Bar */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragOver(true);
+                }}
+                onDragLeave={() => setIsDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDragOver(false);
+                  const dropped = Array.from(e.dataTransfer.files || []);
+                  void handleGalleryFiles(dropped);
+                }}
+                className={`p-3 rounded-xl border-2 border-dashed transition-colors ${
+                  isDragOver
+                    ? "border-[#023F2F] bg-[#eff6f3]"
+                    : "border-gray-300 bg-[#f9fbfa]"
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={pImageUrlInput}
+                    onChange={(e) => setPImageUrlInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddGalleryUrl();
+                      }
+                    }}
+                    placeholder="ছবির URL পেস্ট করুন অথবা এই বক্সে ছবি ড্র্যাগ অ্যান্ড ড্রপ করুন..."
+                    className="flex-1 h-9 px-3 bg-white border border-gray-300 rounded-lg"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddGalleryUrl}
+                    className="h-9 px-4 bg-white border border-[#023F2F] text-[#023F2F] hover:bg-[#023F2F] hover:text-white font-bold rounded-lg transition-colors cursor-pointer shrink-0"
+                  >
+                    + Add URL
+                  </button>
+                </div>
+                {uploadErrorMsg && (
+                  <p className="text-[11px] text-red-600 font-semibold mt-2">
+                    {uploadErrorMsg}
+                  </p>
+                )}
               </div>
 
-              <div className="sm:col-span-3">
-                <label className="block font-bold mb-1">Description</label>
-                <textarea
-                  rows={2}
-                  value={pDesc}
-                  onChange={(e) => setPDesc(e.target.value)}
-                  className="w-full p-2.5 bg-white border border-gray-300 rounded-lg"
-                />
+              {pGallery.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5 pt-1">
+                  {pGallery.map((imgUrl, idx) => (
+                    <div
+                      key={`${imgUrl.slice(0, 32)}-${idx}`}
+                      className={`group relative rounded-xl overflow-hidden border-2 bg-gray-50 ${
+                        idx === 0
+                          ? "border-[#023F2F] ring-1 ring-[#023F2F]/25"
+                          : "border-gray-200"
+                      }`}
+                    >
+                      <div className="aspect-[3/3.6] relative">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={imgUrl}
+                          alt={`Product ${idx + 1}`}
+                          className="w-full h-full object-cover object-top"
+                        />
+                        {idx === 0 && (
+                          <span className="absolute top-1.5 left-1.5 bg-[#023F2F] text-white text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">
+                            Cover
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPGallery((prev) =>
+                              prev.filter((_, i) => i !== idx),
+                            )
+                          }
+                          aria-label="Remove image"
+                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-white/95 text-red-600 hover:bg-red-600 hover:text-white flex items-center justify-center shadow-xs cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="p-1 bg-white border-t border-gray-100 flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-0.5">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => moveGalleryImage(idx, -1)}
+                            className="p-1 rounded hover:bg-gray-100 disabled:opacity-30 cursor-pointer"
+                            title="Move left"
+                          >
+                            <ChevronLeft className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === pGallery.length - 1}
+                            onClick={() => moveGalleryImage(idx, 1)}
+                            className="p-1 rounded hover:bg-gray-100 disabled:opacity-30 cursor-pointer"
+                            title="Move right"
+                          >
+                            <ChevronRight className="w-3 h-3" />
+                          </button>
+                        </div>
+                        {idx !== 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setAsCoverImage(idx)}
+                            className="text-[10px] font-bold text-[#023F2F] hover:underline px-1 cursor-pointer"
+                          >
+                            Set Cover
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* D. Sizes, Set Options & Colors */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {/* Sizes + Package/Set Options */}
+              <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-3">
+                <p className="font-bold text-[#023F2F] flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-[#CD9D3B]" />
+                  <span>Sizes &amp; Set / Package Options</span>
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label className="block font-bold mb-1">Size Label</label>
+                    <input
+                      type="text"
+                      value={pSizeLabel}
+                      onChange={(e) => setPSizeLabel(e.target.value)}
+                      placeholder="লং সাইজ"
+                      className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold mb-1">
+                      Sizes (comma separated)
+                    </label>
+                    <input
+                      type="text"
+                      value={pSizes}
+                      onChange={(e) => setPSizes(e.target.value)}
+                      placeholder="৫০, ৫২, ৫৪, ৫৬"
+                      className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2 pt-1 border-t border-gray-100">
+                  <div className="flex items-center justify-between">
+                    <label className="font-bold text-gray-800">
+                      Set Options (e.g. শুধু বোরকা / হিজাব সহ)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPPackageOptions((prev) => [
+                          ...prev,
+                          { label: "", price: Number(pPrice) || 1050 },
+                        ])
+                      }
+                      className="text-[11px] font-bold text-[#023F2F] hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Add Option</span>
+                    </button>
+                  </div>
+                  {pPackageOptions.length === 0 ? (
+                    <p className="text-[11px] text-gray-400">
+                      কোনো আলাদা সেট অপশন যোগ করা হয়নি (ডিফল্ট সেট ব্যবহৃত হবে)।
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {pPackageOptions.map((opt, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={opt.label}
+                            onChange={(e) =>
+                              setPPackageOptions((prev) =>
+                                prev.map((row, idx) =>
+                                  idx === i
+                                    ? { ...row, label: e.target.value }
+                                    : row,
+                                ),
+                              )
+                            }
+                            placeholder="অপশন নাম (যেমন: হিজাব সহ)"
+                            className="flex-1 h-8 px-2.5 bg-white border border-gray-300 rounded-lg"
+                          />
+                          <input
+                            type="number"
+                            min={1}
+                            value={opt.price}
+                            onChange={(e) =>
+                              setPPackageOptions((prev) =>
+                                prev.map((row, idx) =>
+                                  idx === i
+                                    ? {
+                                        ...row,
+                                        price: Number(e.target.value) || 0,
+                                      }
+                                    : row,
+                                ),
+                              )
+                            }
+                            placeholder="Price"
+                            className="w-24 h-8 px-2 bg-white border border-gray-300 rounded-lg"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPPackageOptions((prev) =>
+                                prev.filter((_, idx) => idx !== i),
+                              )
+                            }
+                            className="p-1.5 text-red-500 hover:bg-red-50 rounded cursor-pointer"
+                            aria-label="Remove set option"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Product Color Swatches + Tags */}
+              <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-bold text-[#023F2F]">
+                    Color Variants (Optional)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPColors((prev) => [
+                        ...prev,
+                        { name: "", hex: "#023F2F", inStock: true },
+                      ])
+                    }
+                    className="text-[11px] font-bold text-[#023F2F] hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Color</span>
+                  </button>
+                </div>
+
+                {pColors.length === 0 ? (
+                  <p className="text-[11px] text-gray-400">
+                    কোনো কালার ভ্যারিয়েন্ট যোগ করা হয়নি। প্রোডাক্ট ডিটেইলসে কালার চিপ দেখাতে + Add Color চাপুন।
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                    {pColors.map((col, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={col.hex}
+                          onChange={(e) =>
+                            setPColors((prev) =>
+                              prev.map((row, idx) =>
+                                idx === i
+                                  ? { ...row, hex: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                          className="w-8 h-8 rounded border border-gray-300 cursor-pointer shrink-0 p-0.5"
+                        />
+                        <input
+                          type="text"
+                          value={col.name}
+                          onChange={(e) =>
+                            setPColors((prev) =>
+                              prev.map((row, idx) =>
+                                idx === i
+                                  ? { ...row, name: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                          placeholder="Color name (e.g. Coffee)"
+                          className="flex-1 h-8 px-2.5 bg-white border border-gray-300 rounded-lg"
+                        />
+                        <label className="flex items-center gap-1 text-[11px] font-semibold cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={col.inStock !== false}
+                            onChange={(e) =>
+                              setPColors((prev) =>
+                                prev.map((row, idx) =>
+                                  idx === i
+                                    ? { ...row, inStock: e.target.checked }
+                                    : row,
+                                ),
+                              )
+                            }
+                            className="accent-[#023F2F]"
+                          />
+                          <span>Stock</span>
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPColors((prev) =>
+                              prev.filter((_, idx) => idx !== i),
+                            )
+                          }
+                          className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer"
+                          aria-label="Remove color"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pt-2 border-t border-gray-100">
+                  <label className="block font-bold mb-1">
+                    Tags (comma separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={pTagsText}
+                    onChange={(e) => setPTagsText(e.target.value)}
+                    placeholder="New Arrival 2026, SMRI Collection, Eid Special"
+                    className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* E. Editorial Description, Bengali Highlights & Additional Specifications */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-3">
+                <p className="font-bold text-[#023F2F] flex items-center gap-1.5">
+                  <ListChecks className="w-3.5 h-3.5 text-[#CD9D3B]" />
+                  <span>Description &amp; Product Highlights</span>
+                </p>
+                <div>
+                  <label className="block font-bold mb-1">
+                    Short Editorial Headline
+                  </label>
+                  <input
+                    type="text"
+                    value={pShortHeadline}
+                    onChange={(e) => setPShortHeadline(e.target.value)}
+                    placeholder="একদম আরামদায়ক ও প্রিমিয়াম কোয়ালিটির অ্যারাবিয়ান বোরকা"
+                    className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">
+                    Bullet Highlights (প্রতি লাইনে ১টি পয়েন্ট)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={pHighlightsText}
+                    onChange={(e) => setPHighlightsText(e.target.value)}
+                    placeholder={"অরিজিনাল দুবাই চেরি ফেব্রিক\nনিখুঁত এমব্রয়ডারি ও স্টোন ওয়ার্ক"}
+                    className="w-full p-2.5 bg-white border border-gray-300 rounded-lg"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Full Description</label>
+                  <textarea
+                    rows={3}
+                    value={pDesc}
+                    onChange={(e) => setPDesc(e.target.value)}
+                    placeholder="বিস্তারিত বিবরণ লিখুন..."
+                    className="w-full p-2.5 bg-white border border-gray-300 rounded-lg"
+                  />
+                </div>
+              </div>
+
+              {/* Additional Information / Specifications Table */}
+              <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-bold text-[#023F2F]">
+                    Additional Information Table (Specifications)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPSpecs((prev) => [...prev, { key: "", value: "" }])
+                    }
+                    className="text-[11px] font-bold text-[#023F2F] hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Row</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2 max-h-72 overflow-y-auto">
+                  {pSpecs.length === 0 ? (
+                    <p className="text-[11px] text-gray-400">
+                      প্রোডাক্ট পেজের Additional Information টেবিলের জন্য রো যোগ করুন।
+                    </p>
+                  ) : (
+                    pSpecs.map((spec, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={spec.key}
+                          onChange={(e) =>
+                            setPSpecs((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? { ...row, key: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                          placeholder="Label (e.g. Fabric)"
+                          className="w-2/5 h-8 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold"
+                        />
+                        <input
+                          type="text"
+                          value={spec.value}
+                          onChange={(e) =>
+                            setPSpecs((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? { ...row, value: e.target.value }
+                                  : row,
+                              ),
+                            )
+                          }
+                          placeholder="Value (e.g. Dubai Cherry)"
+                          className="flex-1 h-8 px-2.5 bg-white border border-gray-300 rounded-lg"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPSpecs((prev) =>
+                              prev.filter((_, i) => i !== idx),
+                            )
+                          }
+                          className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer"
+                          aria-label="Remove specification row"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-gray-200">
               <div className="flex flex-wrap gap-4">
+                <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={pInStock}
+                    onChange={(e) => setPInStock(e.target.checked)}
+                    className="accent-[#023F2F]"
+                  />
+                  <span>In Stock</span>
+                </label>
+                <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={pIsActive}
+                    onChange={(e) => setPIsActive(e.target.checked)}
+                    className="accent-[#023F2F]"
+                  />
+                  <span>Active (Visible)</span>
+                </label>
                 <label className="flex items-center gap-1.5 font-semibold cursor-pointer">
                   <input
                     type="checkbox"
@@ -585,8 +1388,8 @@ export function AdminCatalogTab({
 
               <button
                 type="submit"
-                disabled={busy}
-                className="h-9 px-5 bg-[#023F2F] text-white font-bold rounded-lg flex items-center gap-1.5 cursor-pointer"
+                disabled={busy || uploadingImages}
+                className="h-10 px-6 bg-[#023F2F] hover:bg-[#01291e] text-white font-bold rounded-lg flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
                 {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>
