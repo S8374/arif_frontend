@@ -13,8 +13,8 @@ export async function getServerSessionUser(): Promise<ServerSessionUser | null> 
   const token = cookieStore.get("smri_token")?.value;
   if (!token) return null;
 
-  const backendBase =
-    process.env.BACKEND_URL?.replace(/\/+$/, "") || "http://127.0.0.1:3030";
+  const { getBackendBaseUrl } = await import("@/lib/backend-url");
+  const backendBase = getBackendBaseUrl();
 
   try {
     const res = await fetch(`${backendBase}/auth/v1/me`, {

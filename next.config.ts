@@ -14,6 +14,18 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "plus.unsplash.com",
       },
+      {
+        protocol: "https",
+        hostname: "bideshiupahar.com",
+      },
+      {
+        protocol: "https",
+        hostname: "*.bideshiupahar.com",
+      },
+      {
+        protocol: "https",
+        hostname: "*.vercel.app",
+      },
     ],
   },
 };

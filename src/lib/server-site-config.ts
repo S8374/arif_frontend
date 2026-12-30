@@ -21,8 +21,8 @@ const FALLBACK_CONFIG: ServerSiteConfig = {
 };
 
 export async function getServerSiteConfig(): Promise<ServerSiteConfig> {
-  const backendBase =
-    process.env.BACKEND_URL?.replace(/\/+$/, "") || "http://127.0.0.1:3030";
+  const { getBackendBaseUrl } = await import("@/lib/backend-url");
+  const backendBase = getBackendBaseUrl();
 
   try {
     const res = await fetch(`${backendBase}/store/v1/site-config`, {

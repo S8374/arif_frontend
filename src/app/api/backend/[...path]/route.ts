@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getBackendBaseUrl } from "@/lib/backend-url";
 
-const BACKEND_BASE =
-  process.env.BACKEND_URL?.replace(/\/+$/, "") || "http://127.0.0.1:3030";
+const BACKEND_BASE = getBackendBaseUrl();
 
 async function proxyRequest(
   req: NextRequest,

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getBackendBaseUrl } from "@/lib/backend-url";
 
 const AUTH_PAGES = ["/login", "/sign-in"];
 const PROTECTED_USER_PAGES = ["/account", "/dashboard"];
@@ -15,8 +16,7 @@ function applyNoCache(response: NextResponse) {
 }
 
 async function resolveSession(token: string) {
-  const backendBase =
-    process.env.BACKEND_URL?.replace(/\/+$/, "") || "http://127.0.0.1:3030";
+  const backendBase = getBackendBaseUrl();
   try {
     const res = await fetch(`${backendBase}/auth/v1/me`, {
       headers: {

@@ -11,8 +11,8 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { id } = await params;
-  const backendBase =
-    process.env.BACKEND_URL?.replace(/\/+$/, "") || "http://127.0.0.1:3030";
+  const { getBackendBaseUrl } = await import("@/lib/backend-url");
+  const backendBase = getBackendBaseUrl();
   const siteCfg = await getServerSiteConfig();
   const brand = siteCfg.brandName || "SMRI Atelier";
 
