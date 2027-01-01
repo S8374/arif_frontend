@@ -526,25 +526,25 @@ export function AdminLayoutTab({
                     )}
                   <optgroup label="Store Pages">
                     {pageOptions.map((opt) => (
-                      <option key={opt.href} value={opt.href}>
-                        Page: {opt.label}
+                      <option key={`page-${opt.href}`} value={opt.href}>
+                        Page: {opt.label} ({opt.href})
                       </option>
                     ))}
                   </optgroup>
                   {sectionOptions.length > 0 && (
                     <optgroup label="Homepage Sections">
                       {sectionOptions.map((opt) => (
-                        <option key={opt.href} value={opt.href}>
-                          Section: {opt.label}
+                        <option key={`sec-${opt.href}`} value={opt.href}>
+                          Section: {opt.label} ({opt.href})
                         </option>
                       ))}
                     </optgroup>
                   )}
                   {categoryOptions.length > 0 && (
-                    <optgroup label="Categories">
+                    <optgroup label="Categories (Slug)">
                       {categoryOptions.map((opt) => (
-                        <option key={opt.href} value={opt.href}>
-                          Category: {opt.label}
+                        <option key={`cat-${opt.href}`} value={opt.href}>
+                          Category: {opt.label} ({opt.href})
                         </option>
                       ))}
                     </optgroup>
@@ -552,7 +552,7 @@ export function AdminLayoutTab({
                   {productOptions.length > 0 && (
                     <optgroup label="Products">
                       {productOptions.map((opt) => (
-                        <option key={opt.href} value={opt.href}>
+                        <option key={`prod-${opt.href}`} value={opt.href}>
                           Product: {opt.label}
                         </option>
                       ))}
@@ -1222,25 +1222,25 @@ export function AdminLayoutTab({
                   )}
                 <optgroup label="Store Pages">
                   {pageOptions.map((opt) => (
-                    <option key={opt.href} value={opt.href}>
-                      Page: {opt.label}
+                    <option key={`hpage-${opt.href}`} value={opt.href}>
+                      Page: {opt.label} ({opt.href})
                     </option>
                   ))}
                 </optgroup>
                 {sectionOptions.length > 0 && (
                   <optgroup label="Homepage Sections">
                     {sectionOptions.map((opt) => (
-                      <option key={opt.href} value={opt.href}>
-                        Section: {opt.label}
+                      <option key={`hsec-${opt.href}`} value={opt.href}>
+                        Section: {opt.label} ({opt.href})
                       </option>
                     ))}
                   </optgroup>
                 )}
                 {categoryOptions.length > 0 && (
-                  <optgroup label="Categories">
+                  <optgroup label="Categories (Slug)">
                     {categoryOptions.map((opt) => (
-                      <option key={opt.href} value={opt.href}>
-                        Category: {opt.label}
+                      <option key={`hcat-${opt.href}`} value={opt.href}>
+                        Category: {opt.label} ({opt.href})
                       </option>
                     ))}
                   </optgroup>
@@ -1248,7 +1248,7 @@ export function AdminLayoutTab({
                 {productOptions.length > 0 && (
                   <optgroup label="Products">
                     {productOptions.map((opt) => (
-                      <option key={opt.href} value={opt.href}>
+                      <option key={`hprod-${opt.href}`} value={opt.href}>
                         Product: {opt.label}
                       </option>
                     ))}

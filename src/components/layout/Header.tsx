@@ -42,6 +42,8 @@ export function Header({
   const { user, isAuthenticated, logout } = useAuth();
   const {
     navbarItems,
+    sections,
+    categories,
     orders,
     siteConfig,
     isBootstrapping,
@@ -146,6 +148,54 @@ export function Header({
         orders,
       }).slice(0, 5)
     : [];
+
+  // Build dynamic Homepage Section & Category suggestions (keeps exact category/section slugs)
+  const searchableSections = React.useMemo(() => {
+    const items: Array<{ key: string; label: string; slug: string; href: string }> = [];
+    const seenKeys = new Set<string>();
+
+    for (const sec of sections) {
+      if (sec.isVisible === false) continue;
+      const slug = sec.filterCategorySlug || sec.key;
+      const dedupeKey = slug.toLowerCase();
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+      items.push({
+        key: sec.key,
+        label: sec.title,
+        slug,
+        href: `/#${sec.key}`,
+      });
+    }
+
+    for (const cat of categories) {
+      if (cat.isActive === false) continue;
+      const dedupeKey = cat.slug.toLowerCase();
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+      items.push({
+        key: cat.slug,
+        label: cat.name,
+        slug: cat.slug,
+        href: `/#cat-${cat.slug}`,
+      });
+    }
+
+    return items;
+  }, [sections, categories]);
+
+  const matchingSectionSuggestions = React.useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return [];
+    return searchableSections
+      .filter(
+        (s) =>
+          s.label.toLowerCase().includes(q) ||
+          s.slug.toLowerCase().includes(q) ||
+          s.slug.replace(/-/g, " ").toLowerCase().includes(q),
+      )
+      .slice(0, 4);
+  }, [searchableSections, searchTerm]);
 
   const visibleNavItems = navbarItems.filter((n) => n.isVisible !== false);
 
@@ -484,10 +534,54 @@ export function Header({
               </button>
             </form>
 
-            {/* Clean Flat Live Matches Only While Typing */}
+            {/* Clean Quick Section Suggestions When Empty */}
+            {searchTerm.trim().length === 0 && searchableSections.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 px-0.5 text-[11px]">
+                <span className="font-bold text-gray-500 mr-0.5">
+                  সেকশন সাজেশন:
+                </span>
+                {searchableSections.map((sec) => (
+                  <Link
+                    key={sec.key}
+                    href={sec.href}
+                    onClick={() => setIsSearchOpen(false)}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-gray-200 hover:border-[#023F2F] hover:text-[#023F2F] font-semibold text-gray-700 transition-colors"
+                  >
+                    {sec.label}
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            {/* Clean Flat Section + Product Matches While Typing */}
             {searchTerm.trim().length > 0 && (
               <div className="mt-1.5 bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden divide-y divide-gray-100 max-h-72 overflow-y-auto">
-                {liveSearchMatches.length === 0 ? (
+                {matchingSectionSuggestions.length > 0 && (
+                  <div className="px-3.5 py-2 bg-[#f9fbfa] flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 mr-1">
+                      Sections:
+                    </span>
+                    {matchingSectionSuggestions.map((sec) => (
+                      <Link
+                        key={sec.key}
+                        href={sec.href}
+                        onClick={() => {
+                          logSearchQuery(searchTerm);
+                          setIsSearchOpen(false);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-[#023F2F]/20 hover:bg-[#023F2F] hover:text-white text-[11px] font-bold text-[#023F2F] transition-colors"
+                      >
+                        <span>{sec.label}</span>
+                        <span className="opacity-60 font-mono text-[10px]">
+                          #{sec.slug}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+
+                {liveSearchMatches.length === 0 &&
+                matchingSectionSuggestions.length === 0 ? (
                   <div className="px-4 py-3 text-xs text-gray-500 flex items-center justify-between gap-2">
                     <span>
                       &ldquo;{searchTerm.trim()}&rdquo; এর জন্য সরাসরি মিল পাওয়া যায়নি
@@ -500,7 +594,7 @@ export function Header({
                       সব প্রোডাক্ট দেখুন →
                     </Link>
                   </div>
-                ) : (
+                ) : liveSearchMatches.length > 0 ? (
                   <>
                     {liveSearchMatches.map((item) => (
                       <Link
@@ -544,7 +638,7 @@ export function Header({
                       <ArrowRight className="w-3.5 h-3.5 text-[#CD9D3B]" />
                     </button>
                   </>
-                )}
+                ) : null}
               </div>
             )}
           </div>

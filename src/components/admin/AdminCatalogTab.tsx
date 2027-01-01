@@ -90,13 +90,44 @@ export function AdminCatalogTab({
   const [reviewVerified, setReviewVerified] = useState(true);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
-  // Category form state
+  // Category form state (supports Add & Edit + live auto-slug preview)
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
+    null,
+  );
   const [catName, setCatName] = useState("");
   const [catSlug, setCatSlug] = useState("");
+  const [catSlugTouched, setCatSlugTouched] = useState(false);
   const [catImage, setCatImage] = useState(
     "https://images.unsplash.com/photo-1585487000160-6ebcfceb0d03?w=700&auto=format&fit=crop&q=85",
   );
   const [catOrder, setCatOrder] = useState(10);
+
+  const toCleanSlug = (input: string) =>
+    input
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+
+  const resetCategoryForm = () => {
+    setEditingCategoryId(null);
+    setCatName("");
+    setCatSlug("");
+    setCatSlugTouched(false);
+    setCatImage(
+      "https://images.unsplash.com/photo-1585487000160-6ebcfceb0d03?w=700&auto=format&fit=crop&q=85",
+    );
+    setCatOrder(10);
+  };
+
+  const openEditCategory = (cat: CategoryItem) => {
+    setEditingCategoryId(cat.id);
+    setCatName(cat.name || "");
+    setCatSlug(cat.slug || "");
+    setCatSlugTouched(true);
+    setCatImage(cat.image || "");
+    setCatOrder(cat.sortOrder ?? 0);
+  };
 
   // Product modal / full form state
   const [showProductForm, setShowProductForm] = useState(false);
@@ -355,27 +386,36 @@ export function AdminCatalogTab({
     });
   };
 
-  const handleAddCategory = async (e: React.FormEvent) => {
+  const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!catName.trim() || !catImage.trim()) return;
     setBusy(true);
     try {
-      const ok = await onAction(
-        "post",
-        "/admin/v1/categories",
-        {
-          name: catName.trim(),
-          slug: catSlug.trim() || undefined,
-          image: catImage.trim(),
-          sortOrder: Number(catOrder) || 0,
-          isActive: true,
-          showInStrip: true,
-        },
-        "নতুন ক্যাটাগরি যুক্ত হয়েছে",
-      );
+      const payload = {
+        name: catName.trim(),
+        slug: catSlug.trim() || toCleanSlug(catName) || undefined,
+        image: catImage.trim(),
+        sortOrder: Number(catOrder) || 0,
+      };
+      const ok = editingCategoryId
+        ? await onAction(
+            "patch",
+            `/admin/v1/categories/${editingCategoryId}`,
+            payload,
+            "ক্যাটাগরি ও হোমপেজ সেকশন আপডেট হয়েছে",
+          )
+        : await onAction(
+            "post",
+            "/admin/v1/categories",
+            {
+              ...payload,
+              isActive: true,
+              showInStrip: true,
+            },
+            "নতুন ক্যাটাগরি ও হোমপেজ সেকশন তৈরি হয়েছে!",
+          );
       if (ok) {
-        setCatName("");
-        setCatSlug("");
+        resetCategoryForm();
       }
     } finally {
       setBusy(false);
@@ -620,15 +660,31 @@ export function AdminCatalogTab({
               Categories Management ({categories.length})
             </h3>
             <p className="text-xs text-gray-500">
-              নতুন ক্যাটাগরি যোগ করুন, ছবি আপলোড করুন অথবা দৃশ্যমানতা পরিবর্তন করুন
+              নতুন ক্যাটাগরি যোগ করলে হোমপেজে ওই স্লাগের প্রোডাক্ট সেকশন এবং নেভবার/সার্চ সাজেশন স্বয়ংক্রিয়ভাবে তৈরি হবে
             </p>
           </div>
         </div>
 
         <form
-          onSubmit={handleAddCategory}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4 rounded-xl bg-[#f9fbfa] border border-gray-200/80 text-xs items-end"
+          onSubmit={handleSaveCategory}
+          className="p-4 rounded-xl bg-[#f9fbfa] border-2 border-[#023F2F]/15 space-y-3 text-xs"
         >
+          {editingCategoryId && (
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-200/70">
+              <span className="font-bold text-[#023F2F]">
+                Editing Category: {catName}
+              </span>
+              <button
+                type="button"
+                onClick={resetCategoryForm}
+                className="text-xs text-gray-500 hover:text-gray-900 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Cancel Edit</span>
+              </button>
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
           <div>
             <label className="block font-bold text-gray-700 mb-1">
               Category Name *
@@ -637,21 +693,30 @@ export function AdminCatalogTab({
               type="text"
               required
               value={catName}
-              onChange={(e) => setCatName(e.target.value)}
+              onChange={(e) => {
+                const nextName = e.target.value;
+                setCatName(nextName);
+                if (!catSlugTouched) {
+                  setCatSlug(toCleanSlug(nextName));
+                }
+              }}
               placeholder="e.g. Hijab & Niqab"
               className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
             />
           </div>
           <div>
             <label className="block font-bold text-gray-700 mb-1">
-              Slug (Optional)
+              Section &amp; URL Slug
             </label>
             <input
               type="text"
               value={catSlug}
-              onChange={(e) => setCatSlug(e.target.value)}
+              onChange={(e) => {
+                setCatSlugTouched(true);
+                setCatSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
+              }}
               placeholder="hijab-niqab"
-              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-mono text-[11px]"
             />
           </div>
           <div className="lg:col-span-2 flex gap-1.5 items-end">
@@ -711,11 +776,12 @@ export function AdminCatalogTab({
             <button
               type="submit"
               disabled={busy}
-              className="flex-1 h-9 px-3 bg-[#023F2F] text-white font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer"
+              className="flex-1 h-9 px-3 bg-[#023F2F] text-white font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
             >
-              <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
-              <span>Add</span>
+              {!editingCategoryId && <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />}
+              <span>{editingCategoryId ? "Update" : "Add"}</span>
             </button>
+          </div>
           </div>
         </form>
 
@@ -723,7 +789,11 @@ export function AdminCatalogTab({
           {categories.map((cat) => (
             <div
               key={cat.id}
-              className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 text-xs"
+              className={`flex items-center gap-3 p-3 rounded-xl border text-xs ${
+                editingCategoryId === cat.id
+                  ? "border-[#023F2F] bg-[#f9fbfa]"
+                  : "border-gray-200"
+              }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -738,6 +808,15 @@ export function AdminCatalogTab({
                 </p>
               </div>
               <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openEditCategory(cat)}
+                  className="px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold cursor-pointer inline-flex items-center gap-1"
+                  aria-label="Edit category"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span>Edit</span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>

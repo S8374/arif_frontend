@@ -11,7 +11,7 @@ interface CategoryGridProps {
 }
 
 export function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
-  const { categories, siteConfig, isBootstrapping } = useStore();
+  const { categories, sections, siteConfig, isBootstrapping } = useStore();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeDot, setActiveDot] = useState(0);
 
@@ -20,10 +20,13 @@ export function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
   );
 
   const getHref = (slug: string) => {
-    if (slug === "ladies-bag") return "/#ladies-bag";
-    if (slug === "embroidery-borka") return "/#embroidery-borka";
-    if (slug === "gown-abaya" || slug === "dubai-abaya") return "/#gown-abaya";
-    if (slug === "new-arrival") return "/#new-arrivals";
+    const matchedSection = sections.find(
+      (s) =>
+        s.isVisible !== false &&
+        s.filterType === "category" &&
+        s.filterCategorySlug === slug,
+    );
+    if (matchedSection) return `/#${matchedSection.key}`;
     return `/#cat-${slug}`;
   };
 

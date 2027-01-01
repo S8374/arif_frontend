@@ -13,12 +13,7 @@ import { ProductSection } from "@/components/home/ProductSection";
 import { TrustFeaturesBar } from "@/components/home/TrustFeaturesBar";
 import { useStore } from "@/context/StoreContext";
 import { HomeSection, Product } from "@/types/ecommerce";
-import {
-  buildUserInterestProfile,
-  getSmartRecommendations,
-  sortProductsByEngagement,
-} from "@/lib/smartRecommendations";
-import { Sparkles } from "lucide-react";
+import { sortProductsByEngagement } from "@/lib/smartRecommendations";
 
 const QuickViewModal = dynamic(
   () =>
@@ -31,10 +26,6 @@ export function HomeClient() {
     products,
     sections,
     categories,
-    activities,
-    wishlist: wishlistRecords,
-    cart,
-    orders,
     isBootstrapping,
     resetSearchFilters,
   } = useStore();
@@ -42,36 +33,6 @@ export function HomeClient() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(
     null,
-  );
-
-  const wishlistIds = useMemo(
-    () => wishlistRecords.map((w) => w.productId),
-    [wishlistRecords],
-  );
-
-  const interestProfile = useMemo(
-    () =>
-      buildUserInterestProfile({
-        activities,
-        products,
-        wishlist: wishlistIds,
-        cart,
-        orders,
-      }),
-    [activities, products, wishlistIds, cart, orders],
-  );
-
-  const personalizedPicks = useMemo(
-    () =>
-      getSmartRecommendations({
-        products,
-        activities,
-        wishlist: wishlistIds,
-        cart,
-        orders,
-        limit: 8,
-      }).map((r) => r.product),
-    [products, activities, wishlistIds, cart, orders],
   );
 
   const resolveSectionProducts = (section: HomeSection): Product[] => {
@@ -112,10 +73,30 @@ export function HomeClient() {
     return "/shop";
   };
 
-  const visibleSections = useMemo(
-    () => sections.filter((s) => s.isVisible !== false),
-    [sections],
-  );
+  const visibleSections = useMemo(() => {
+    const base = sections.filter((s) => s.isVisible !== false);
+    const existingSlugs = new Set(
+      sections
+        .filter((s) => s.filterType === "category" && s.filterCategorySlug)
+        .map((s) => s.filterCategorySlug!),
+    );
+    const missingCategorySections: HomeSection[] = categories
+      .filter((c) => c.isActive !== false && !existingSlugs.has(c.slug))
+      .map((c) => ({
+        id: `auto-cat-${c.id}`,
+        key: c.slug,
+        title: c.name,
+        subtitle: null,
+        filterType: "category",
+        filterCategorySlug: c.slug,
+        initialLimit: 8,
+        sortOrder: (c.sortOrder ?? 10) + 10,
+        isVisible: true,
+      }));
+    return [...base, ...missingCategorySections].sort(
+      (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
+    );
+  }, [sections, categories]);
 
   const activeCategoryObj = categories.find((c) => c.slug === activeCategory);
   const hasDedicatedSection = visibleSections.some(
@@ -172,26 +153,6 @@ export function HomeClient() {
             viewAllHref={`/shop?category=${encodeURIComponent(activeCategory)}`}
             onQuickView={(p) => setQuickViewProduct(p)}
           />
-        )}
-
-        {interestProfile.hasSignals && personalizedPicks.length > 0 && (
-          <div className="scroll-mt-20">
-            <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-4 -mb-3 sm:-mb-4 flex justify-center">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#eff6f3] text-[#023F2F] text-[11px] font-bold border border-[#023F2F]/15">
-                <Sparkles className="w-3.5 h-3.5 text-[#CD9D3B]" />
-                <span>আপনার সাম্প্রতিক সার্চ ও ব্রাউজিং অ্যাক্টিভিটি থেকে সাজানো</span>
-              </span>
-            </div>
-            <ProductSection
-              id="picked-for-you"
-              title="Picked For You"
-              subtitle="আপনার পছন্দের ক্যাটাগরি ও পূর্বের সার্চ অনুযায়ী"
-              products={personalizedPicks}
-              initialLimit={4}
-              viewAllHref="/shop?sort=smart"
-              onQuickView={(p) => setQuickViewProduct(p)}
-            />
-          </div>
         )}
 
         {isBootstrapping && visibleSections.length === 0 ? (
