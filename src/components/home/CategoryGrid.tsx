@@ -101,7 +101,11 @@ export function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
                   type="button"
                   onClick={() => scrollByDirection(-1)}
                   className={`${
-                    visibleCategories.length > 6 ? "flex" : "flex lg:hidden"
+                    visibleCategories.length > 6
+                      ? "flex"
+                      : visibleCategories.length <= 3
+                        ? "flex sm:hidden"
+                        : "flex lg:hidden"
                   } absolute left-1 sm:left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/95 hover:bg-white text-[#023F2F] shadow-md items-center justify-center z-20 cursor-pointer transition-all active:scale-95 border border-gray-200/80`}
                   aria-label="Previous categories"
                 >
@@ -111,7 +115,11 @@ export function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
                   type="button"
                   onClick={() => scrollByDirection(1)}
                   className={`${
-                    visibleCategories.length > 6 ? "flex" : "flex lg:hidden"
+                    visibleCategories.length > 6
+                      ? "flex"
+                      : visibleCategories.length <= 3
+                        ? "flex sm:hidden"
+                        : "flex lg:hidden"
                   } absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/95 hover:bg-white text-[#023F2F] shadow-md items-center justify-center z-20 cursor-pointer transition-all active:scale-95 border border-gray-200/80`}
                   aria-label="Next categories"
                 >
@@ -124,10 +132,20 @@ export function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
               ref={scrollRef}
               onScroll={handleScroll}
               className={`grid grid-flow-col auto-cols-[calc(50%-6px)] sm:auto-cols-[calc(33.333%-8px)] ${
-                visibleCategories.length > 6
-                  ? "lg:auto-cols-[calc(16.666%-10px)] lg:overflow-x-auto"
-                  : "lg:grid-flow-row lg:grid-cols-6 lg:overflow-visible"
-              } gap-3 snap-x snap-mandatory overflow-x-auto no-scrollbar pb-1`}
+                visibleCategories.length === 1
+                  ? "sm:grid-flow-row sm:grid-cols-1 sm:overflow-visible max-w-xs mx-auto"
+                  : visibleCategories.length === 2
+                    ? "sm:grid-flow-row sm:grid-cols-2 sm:overflow-visible max-w-xl mx-auto"
+                    : visibleCategories.length === 3
+                      ? "sm:grid-flow-row sm:grid-cols-3 sm:overflow-visible max-w-3xl mx-auto"
+                      : visibleCategories.length === 4
+                        ? "lg:grid-flow-row lg:grid-cols-4 lg:overflow-visible max-w-5xl mx-auto"
+                        : visibleCategories.length === 5
+                          ? "lg:grid-flow-row lg:grid-cols-5 lg:overflow-visible max-w-6xl mx-auto"
+                          : visibleCategories.length === 6
+                            ? "lg:grid-flow-row lg:grid-cols-6 lg:overflow-visible"
+                            : "lg:auto-cols-[calc(16.666%-10px)] lg:overflow-x-auto"
+              } gap-3 sm:gap-4 snap-x snap-mandatory overflow-x-auto no-scrollbar pb-1`}
             >
               {visibleCategories.map((category) => (
                 <Link
@@ -165,7 +183,11 @@ export function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
         )}
 
         {/* Mobile Scroll Pagination Dots matching brand style */}
-        <div className="flex lg:hidden items-center justify-center gap-1.5 mt-3">
+        <div
+          className={`${
+            visibleCategories.length <= 3 ? "flex sm:hidden" : "flex lg:hidden"
+          } items-center justify-center gap-1.5 mt-3`}
+        >
           {[0, 1, 2].map((dot) => (
             <button
               key={dot}

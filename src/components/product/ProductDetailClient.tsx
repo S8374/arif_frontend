@@ -32,6 +32,7 @@ import { axiosInstance, extractApiErrorMessage } from "@/lib/axios";
 import {
   buildUserInterestProfile,
   getSmartRecommendations,
+  sortProductsByEngagement,
 } from "@/lib/smartRecommendations";
 import { Header } from "@/components/layout/Header";
 import { MobileNav } from "@/components/layout/MobileNav";
@@ -439,8 +440,10 @@ export function ProductDetailClient({
   const nextProduct =
     catalogForNav[(safeCurrentIdx + 1) % catalogForNav.length];
 
-  // Dynamically populate full swatch slider: current + same category first, then rest of active catalog
-  const activeCatalog = catalogForNav.filter((p) => p.isActive !== false);
+  // Dynamically populate full swatch slider: current + highest-reviewed/viewed same category first, then rest
+  const activeCatalog = sortProductsByEngagement(
+    catalogForNav.filter((p) => p.isActive !== false),
+  );
   const sameCategorySwatches = activeCatalog.filter(
     (p) => p.id !== product.id && p.category === product.category,
   );

@@ -16,6 +16,7 @@ import { HomeSection, Product } from "@/types/ecommerce";
 import {
   buildUserInterestProfile,
   getSmartRecommendations,
+  sortProductsByEngagement,
 } from "@/lib/smartRecommendations";
 import { Sparkles } from "lucide-react";
 
@@ -74,25 +75,25 @@ export function HomeClient() {
   );
 
   const resolveSectionProducts = (section: HomeSection): Product[] => {
+    let matched: Product[];
     if (section.filterType === "isNew") {
-      return products.filter((p) => p.isNew);
-    }
-    if (section.filterType === "isTopSelling") {
-      return products.filter((p) => p.isTopSelling || p.isFeatured);
-    }
-    if (section.filterType === "isFeatured") {
-      return products.filter((p) => p.isFeatured);
-    }
-    if (section.filterType === "category" && section.filterCategorySlug) {
-      return products.filter(
+      matched = products.filter((p) => p.isNew);
+    } else if (section.filterType === "isTopSelling") {
+      matched = products.filter((p) => p.isTopSelling || p.isFeatured);
+    } else if (section.filterType === "isFeatured") {
+      matched = products.filter((p) => p.isFeatured);
+    } else if (section.filterType === "category" && section.filterCategorySlug) {
+      matched = products.filter(
         (p) =>
           p.categorySlug === section.filterCategorySlug ||
           p.category
             .toLowerCase()
             .includes(section.filterCategorySlug!.replace(/-/g, " ")),
       );
+    } else {
+      matched = products;
     }
-    return products;
+    return sortProductsByEngagement(matched);
   };
 
   const resolveSectionViewAllHref = (section: HomeSection): string => {
@@ -122,12 +123,14 @@ export function HomeClient() {
   );
   const filteredCategoryProducts =
     activeCategory !== "all" && !hasDedicatedSection
-      ? products.filter(
-          (p) =>
-            p.categorySlug === activeCategory ||
-            (p.category || "")
-              .toLowerCase()
-              .includes(activeCategory.replace(/-/g, " ")),
+      ? sortProductsByEngagement(
+          products.filter(
+            (p) =>
+              p.categorySlug === activeCategory ||
+              (p.category || "")
+                .toLowerCase()
+                .includes(activeCategory.replace(/-/g, " ")),
+          ),
         )
       : [];
 
@@ -173,7 +176,7 @@ export function HomeClient() {
 
         {interestProfile.hasSignals && personalizedPicks.length > 0 && (
           <div className="scroll-mt-20">
-            <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-5 flex justify-center">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 pt-4 -mb-3 sm:-mb-4 flex justify-center">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#eff6f3] text-[#023F2F] text-[11px] font-bold border border-[#023F2F]/15">
                 <Sparkles className="w-3.5 h-3.5 text-[#CD9D3B]" />
                 <span>আপনার সাম্প্রতিক সার্চ ও ব্রাউজিং অ্যাক্টিভিটি থেকে সাজানো</span>

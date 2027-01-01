@@ -105,6 +105,36 @@ function authenticWordMatchScore(queryTok: string, word: string): number {
   return 0;
 }
 
+function getLiveReviewCount(p: Product): number {
+  if (typeof p.reviewsCount === "number") return p.reviewsCount;
+  return Array.isArray(p.reviews) ? p.reviews.length : 0;
+}
+
+export function compareProductsByEngagement(a: Product, b: Product): number {
+  const revA = getLiveReviewCount(a);
+  const revB = getLiveReviewCount(b);
+  if (revB !== revA) return revB - revA;
+
+  if (revA > 0 || revB > 0) {
+    const ratingDiff = (b.rating || 0) - (a.rating || 0);
+    if (Math.abs(ratingDiff) > 0.01) return ratingDiff;
+  }
+
+  const viewDiff = (b.viewerCount || 0) - (a.viewerCount || 0);
+  if (viewDiff !== 0) return viewDiff;
+
+  const badgeDiff =
+    Number(Boolean(b.isTopSelling || b.isFeatured)) -
+    Number(Boolean(a.isTopSelling || a.isFeatured));
+  if (badgeDiff !== 0) return badgeDiff;
+
+  return 0;
+}
+
+export function sortProductsByEngagement(products: Product[]): Product[] {
+  return [...products].sort(compareProductsByEngagement);
+}
+
 export function scoreProductSearchMatch(
   p: Product,
   rawQuery?: string | null,
@@ -385,7 +415,9 @@ export function getSmartRecommendations({
       if (diffRatio <= 0.25) score += 12;
     }
 
-    // 6. Storefront quality & availability signals
+    // 6. Authentic reviews, view popularity & availability signals
+    const realReviews = getLiveReviewCount(p);
+    const realRating = realReviews > 0 && (p.rating || 0) > 0 ? p.rating || 0 : 0;
     if (p.inStock === false) score -= 35;
     if (p.isTopSelling) score += 10;
     if (p.isFeatured) score += 7;
@@ -393,13 +425,17 @@ export function getSmartRecommendations({
       score += 5;
       if (!profile.hasSignals && !anchorProduct) reasonLabel = "নতুন কালেকশন";
     }
-    score += Math.min(10, (p.rating || 4.8) * 1.8);
+    score += Math.min(28, realReviews * 12 + realRating * 2);
+    score += Math.min(16, Math.round((p.viewerCount || 0) * 0.2));
     if ((p.discountPercentage || 0) >= 20) score += 4;
 
     return { product: p, score, reasonLabel };
   });
 
-  scored.sort((a, b) => b.score - a.score);
+  scored.sort(
+    (a, b) =>
+      b.score - a.score || compareProductsByEngagement(a.product, b.product),
+  );
   return scored.slice(0, limit);
 }
 
@@ -427,10 +463,12 @@ export function getSuggestedSearchQueries({
     }
   }
 
+  const popularSortedProducts = sortProductsByEngagement(
+    products.filter((p) => p.isActive !== false),
+  );
   const trendingCandidates = [
     ...categories.filter((c) => c.isActive !== false).map((c) => c.name),
-    ...products
-      .filter((p) => p.isActive !== false && (p.isTopSelling || p.isNew))
+    ...popularSortedProducts
       .slice(0, 6)
       .map((p) => p.fabric || p.name.split(" ").slice(0, 2).join(" ")),
   ];
@@ -503,19 +541,17 @@ export function filterAndSortProducts({
     return [...filtered].sort((a, b) => b.price - a.price);
   }
   if (filters.sortBy === "rating") {
-    return [...filtered].sort(
-      (a, b) =>
-        (b.rating || 0) - (a.rating || 0) ||
-        (b.reviewsCount || 0) - (a.reviewsCount || 0),
-    );
+    return sortProductsByEngagement(filtered);
   }
   if (filters.sortBy === "newest") {
     return [...filtered].sort(
-      (a, b) => Number(Boolean(b.isNew)) - Number(Boolean(a.isNew)),
+      (a, b) =>
+        Number(Boolean(b.isNew)) - Number(Boolean(a.isNew)) ||
+        compareProductsByEngagement(a, b),
     );
   }
 
-  // "smart": personalize order using user activity + authentic search relevance
+  // "smart": personalize order using user activity + authentic search relevance + popularity
   const recs = getSmartRecommendations({
     products: filtered,
     activities,
@@ -534,7 +570,7 @@ export function filterAndSortProducts({
       const sA = scoreProductSearchMatch(a.product, filters.query);
       const sB = scoreProductSearchMatch(b.product, filters.query);
       if (sB !== sA) return sB - sA;
-      return b.score - a.score;
+      return b.score - a.score || compareProductsByEngagement(a.product, b.product);
     })
     .map((r) => r.product);
 }

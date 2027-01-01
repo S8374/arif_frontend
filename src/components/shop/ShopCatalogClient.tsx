@@ -34,8 +34,10 @@ import { axiosInstance } from "@/lib/axios";
 import { Product } from "@/types/ecommerce";
 import {
   buildUserInterestProfile,
+  compareProductsByEngagement,
   getSmartRecommendations,
   scoreProductSearchMatch,
+  sortProductsByEngagement,
 } from "@/lib/smartRecommendations";
 
 type ViewLayoutMode = "list" | "grid2" | "grid3" | "grid4" | "grid5" | "grid6";
@@ -183,20 +185,17 @@ export function ShopCatalogClient() {
     const sortWithRelevance = (arr: Product[]) => {
       if (!q) return arr;
       return [...arr].sort(
-        (a, b) => scoreProductSearchMatch(b, q) - scoreProductSearchMatch(a, q),
+        (a, b) =>
+          scoreProductSearchMatch(b, q) - scoreProductSearchMatch(a, q) ||
+          compareProductsByEngagement(a, b),
       );
     };
 
     if (urlSort === "price_asc") return [...list].sort((a, b) => a.price - b.price);
     if (urlSort === "price_desc") return [...list].sort((a, b) => b.price - a.price);
-    if (urlSort === "rating") return [...list].sort((a, b) => (b.rating || 0) - (a.rating || 0));
-    if (urlSort === "best_selling") {
+    if (urlSort === "rating" || urlSort === "best_selling") {
       if (q) return sortWithRelevance(list);
-      return [...list].sort(
-        (a, b) =>
-          Number(Boolean(b.isTopSelling)) - Number(Boolean(a.isTopSelling)) ||
-          (b.reviewsCount || 0) - (a.reviewsCount || 0),
-      );
+      return sortProductsByEngagement(list);
     }
     return sortWithRelevance(list);
   }, [
@@ -705,7 +704,7 @@ export function ShopCatalogClient() {
             aria-label="Sort products"
             className="h-9 px-3.5 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-700 focus:outline-none focus:border-[#023F2F] cursor-pointer"
           >
-            <option value="best_selling">Best selling</option>
+            <option value="best_selling">Popular &amp; Top Reviewed</option>
             <option value="smart">Recommended (আপনার পছন্দ)</option>
             <option value="price_asc">Price, low to high</option>
             <option value="price_desc">Price, high to low</option>
