@@ -40,7 +40,12 @@ import { FloatingContact } from "@/components/layout/FloatingContact";
 import { TrustFeaturesBar } from "@/components/home/TrustFeaturesBar";
 import { ProductCard } from "@/components/home/ProductCard";
 import { SafeImage } from "@/components/ui/SafeImage";
-import { Product, ProductQuestionItem, ProductReview } from "@/types/ecommerce";
+import {
+  Product,
+  ProductQuestionItem,
+  ProductReview,
+  ProductSizeChart,
+} from "@/types/ecommerce";
 import type { ServerProductDetailPayload } from "@/lib/server-store-data";
 
 const QuickViewModal = dynamic(
@@ -92,13 +97,20 @@ function ProductReviewTokenControls({
         <div className="flex flex-col items-center">
           <div className="flex items-center gap-0.5 text-[#CD9D3B]">
             {[...Array(5)].map((_, i) => (
-              <Star key={i} className="w-4 h-4 fill-[#CD9D3B]" />
+              <Star
+                key={i}
+                className={`w-4 h-4 ${
+                  reviewCount > 0 && i < Math.round(ratingValue || 5)
+                    ? "fill-[#CD9D3B] text-[#CD9D3B]"
+                    : "text-gray-300"
+                }`}
+              />
             ))}
           </div>
           <p className="text-xs text-gray-600 mt-1">
             {reviewCount > 0
-              ? `${ratingValue || 4.9} out of 5 (${reviewCount} reviews)`
-              : "Be the first to write a review"}
+              ? `${Number(ratingValue).toFixed(1)} out of 5 (${reviewCount} reviews)`
+              : "এখনো কোনো রিভিউ দেওয়া হয়নি"}
           </p>
         </div>
 
@@ -294,7 +306,7 @@ export function ProductDetailClient({
   }>({
     desc: true,
     info: false,
-    reviews: false,
+    reviews: Boolean(initialData?.product?.reviews?.length),
     qna: Boolean(initialData?.product?.questions?.length),
   });
 
@@ -338,12 +350,17 @@ export function ProductDetailClient({
           setDetailedProduct(payload.product);
           setReviewsList(payload.product.reviews || []);
           setQuestionsList(payload.product.questions || []);
-          if (
-            Array.isArray(payload.product.questions) &&
-            payload.product.questions.length > 0
-          ) {
-            setOpenAccordions((prev) => ({ ...prev, qna: true }));
-          }
+          setOpenAccordions((prev) => ({
+            ...prev,
+            reviews:
+              prev.reviews ||
+              (Array.isArray(payload.product.reviews) &&
+                payload.product.reviews.length > 0),
+            qna:
+              prev.qna ||
+              (Array.isArray(payload.product.questions) &&
+                payload.product.questions.length > 0),
+          }));
         }
         if (Array.isArray(payload?.relatedProducts)) {
           setRelatedList(payload.relatedProducts);
@@ -430,6 +447,21 @@ export function ProductDetailClient({
       : [{ label: "শুধু বোরকা", price: product.price }];
   const activeOption = packageOptions[selectedOptionIdx] || packageOptions[0];
   const currentPrice = activeOption?.price || product.price;
+  const liveAvgRating =
+    reviewsList.length > 0
+      ? reviewsList.reduce((sum, r) => sum + Number(r.rating || 5), 0) /
+        reviewsList.length
+      : Number(product.rating || 0) > 0
+        ? Number(product.rating)
+        : 0;
+  const activeSizeChart: ProductSizeChart | null =
+    product.sizeChart &&
+    Array.isArray(product.sizeChart.headers) &&
+    product.sizeChart.headers.length > 0 &&
+    Array.isArray(product.sizeChart.rows) &&
+    product.sizeChart.rows.length > 0
+      ? product.sizeChart
+      : null;
 
   const catalogForNav =
     allStoreProducts.length > 0 ? allStoreProducts : [product];
@@ -752,13 +784,16 @@ export function ProductDetailClient({
                 {product.name}
               </h1>
               {reviewsList.length > 0 && (
-                <div className="flex items-center gap-2 pt-0.5 text-xs">
+                <a
+                  href="#customer-reviews"
+                  className="inline-flex items-center gap-2 pt-0.5 text-xs hover:underline"
+                >
                   <div className="flex items-center gap-0.5">
                     {[1, 2, 3, 4, 5].map((starIdx) => (
                       <Star
                         key={starIdx}
                         className={`w-3.5 h-3.5 ${
-                          starIdx <= Math.round(product.rating || 5)
+                          starIdx <= Math.round(liveAvgRating || 5)
                             ? "fill-[#CD9D3B] text-[#CD9D3B]"
                             : "text-gray-300"
                         }`}
@@ -766,12 +801,12 @@ export function ProductDetailClient({
                     ))}
                   </div>
                   <span className="font-bold text-[#141917]">
-                    {(product.rating || 5).toFixed(1)}
+                    {liveAvgRating.toFixed(1)}
                   </span>
                   <span className="text-gray-500">
                     ({reviewsList.length}টি ক্রেতা রিভিউ)
                   </span>
-                </div>
+                </a>
               )}
             </div>
 
@@ -933,14 +968,16 @@ export function ProductDetailClient({
                 <span className="text-xs font-semibold text-gray-800">
                   {product.sizeLabel || "লং সাইজ"}: {selectedSize}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setIsSizeGuideOpen(true)}
-                  className="text-[11px] font-bold text-[#023F2F] hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <Ruler className="w-3.5 h-3.5 text-[#CD9D3B]" />
-                  <span>Size Chart</span>
-                </button>
+                {activeSizeChart && (
+                  <button
+                    type="button"
+                    onClick={() => setIsSizeGuideOpen(true)}
+                    className="text-[11px] font-bold text-[#023F2F] hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Ruler className="w-3.5 h-3.5 text-[#CD9D3B]" />
+                    <span>Size Chart</span>
+                  </button>
+                )}
               </div>
               <div className="flex flex-wrap gap-2">
                 {product.sizes?.map((s) => (
@@ -1352,7 +1389,10 @@ export function ProductDetailClient({
         </div>
 
         {/* CENTERED CUSTOMER REVIEWS SECTION */}
-        <section className="mt-10 sm:mt-12 py-6 border-t border-b border-gray-100 text-center space-y-5">
+        <section
+          id="customer-reviews"
+          className="mt-10 sm:mt-12 py-6 border-t border-b border-gray-100 text-center space-y-5 scroll-mt-24"
+        >
           <h2 className="font-display text-xl sm:text-2xl font-bold text-[#023F2F]">
             Customer Reviews
           </h2>
@@ -1363,13 +1403,20 @@ export function ProductDetailClient({
                 <div className="flex flex-col items-center">
                   <div className="flex items-center gap-0.5 text-[#CD9D3B]">
                     {[...Array(5)].map((_, i) => (
-                      <Star key={i} className="w-4 h-4 fill-[#CD9D3B]" />
+                      <Star
+                        key={i}
+                        className={`w-4 h-4 ${
+                          reviewsList.length > 0 && i < Math.round(liveAvgRating || 5)
+                            ? "fill-[#CD9D3B] text-[#CD9D3B]"
+                            : "text-gray-300"
+                        }`}
+                      />
                     ))}
                   </div>
                   <p className="text-xs text-gray-600 mt-1">
                     {reviewsList.length > 0
-                      ? `${product.rating || 4.9} out of 5 (${reviewsList.length} reviews)`
-                      : "Be the first to write a review"}
+                      ? `${liveAvgRating.toFixed(1)} out of 5 (${reviewsList.length} reviews)`
+                      : "এখনো কোনো রিভিউ দেওয়া হয়নি"}
                   </p>
                 </div>
 
@@ -1385,7 +1432,7 @@ export function ProductDetailClient({
             }
           >
             <ProductReviewTokenControls
-              ratingValue={product.rating || 4.9}
+              ratingValue={liveAvgRating}
               reviewCount={reviewsList.length}
               isReviewFormOpen={isReviewFormOpen}
               setIsReviewFormOpen={setIsReviewFormOpen}
@@ -1402,7 +1449,7 @@ export function ProductDetailClient({
 
           {reviewsList.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-left max-w-5xl mx-auto pt-2">
-              {reviewsList.slice(0, 6).map((rev) => (
+              {reviewsList.map((rev) => (
                 <div
                   key={rev.id}
                   className="p-4 rounded-xl border border-gray-200/80 bg-[#f9fbfa] space-y-2 shadow-2xs"
@@ -1483,18 +1530,18 @@ export function ProductDetailClient({
       </main>
 
       {/* Size Chart Modal */}
-      {isSizeGuideOpen && (
+      {isSizeGuideOpen && activeSizeChart && (
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div
             onClick={() => setIsSizeGuideOpen(false)}
             className="fixed inset-0 bg-black/60 backdrop-blur-xs"
           />
           <div className="flex min-h-full items-center justify-center p-4">
-            <div className="relative w-full max-w-md bg-white rounded-2xl p-6 shadow-2xl z-10">
+            <div className="relative w-full max-w-lg bg-white rounded-2xl p-5 sm:p-6 shadow-2xl z-10">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <h3 className="text-sm font-bold text-[#023F2F] flex items-center gap-2">
                   <Ruler className="w-4 h-4 text-[#CD9D3B]" />
-                  <span>বোরকা সাইজ গাইড (Size Chart)</span>
+                  <span>{activeSizeChart.title || "সাইজ গাইড (Size Chart)"}</span>
                 </h3>
                 <button
                   type="button"
@@ -1504,39 +1551,40 @@ export function ProductDetailClient({
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="mt-4 text-xs">
-                <table className="w-full text-left border border-gray-200 rounded-lg overflow-hidden">
+              <div className="mt-4 text-xs overflow-x-auto rounded-lg border border-gray-200">
+                <table className="w-full text-left border-collapse">
                   <thead className="bg-[#eff6f3] text-[#023F2F] font-bold">
                     <tr>
-                      <th className="p-2 border-b">লং সাইজ</th>
-                      <th className="p-2 border-b">উচ্চতা</th>
-                      <th className="p-2 border-b">বডি</th>
+                      {activeSizeChart.headers.map((header, hIdx) => (
+                        <th key={hIdx} className="p-2.5 border-b border-gray-200 whitespace-nowrap">
+                          {header}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 text-gray-700">
-                    <tr>
-                      <td className="p-2 font-bold">৫০ ইঞ্চি</td>
-                      <td className="p-2">4&apos;10&quot; - 5&apos;0&quot;</td>
-                      <td className="p-2">ফ্রি সাইজ (৪৪&quot; পর্যন্ত)</td>
-                    </tr>
-                    <tr>
-                      <td className="p-2 font-bold">৫২ ইঞ্চি</td>
-                      <td className="p-2">5&apos;1&quot; - 5&apos;3&quot;</td>
-                      <td className="p-2">ফ্রি সাইজ (৪৬&quot; পর্যন্ত)</td>
-                    </tr>
-                    <tr>
-                      <td className="p-2 font-bold">৫৪ ইঞ্চি</td>
-                      <td className="p-2">5&apos;3&quot; - 5&apos;5&quot;</td>
-                      <td className="p-2">ফ্রি সাইজ (৪৮&quot; পর্যন্ত)</td>
-                    </tr>
-                    <tr>
-                      <td className="p-2 font-bold">৫৬ ইঞ্চি</td>
-                      <td className="p-2">5&apos;5&quot; - 5&apos;8&quot;</td>
-                      <td className="p-2">ফ্রি সাইজ (৫০&quot; পর্যন্ত)</td>
-                    </tr>
+                    {activeSizeChart.rows.map((row, rIdx) => (
+                      <tr key={rIdx} className="hover:bg-[#f9fbfa]">
+                        {activeSizeChart.headers.map((_, cIdx) => (
+                          <td
+                            key={cIdx}
+                            className={`p-2.5 whitespace-nowrap ${
+                              cIdx === 0 ? "font-bold text-[#023F2F]" : ""
+                            }`}
+                          >
+                            {row[cIdx] || "-"}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
+              {activeSizeChart.note && (
+                <p className="mt-3 text-[11px] text-gray-600 bg-[#f9fbfa] border border-gray-200 rounded-lg px-3 py-2 leading-relaxed">
+                  {activeSizeChart.note}
+                </p>
+              )}
               <button
                 type="button"
                 onClick={() => setIsSizeGuideOpen(false)}

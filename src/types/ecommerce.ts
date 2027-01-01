@@ -27,6 +27,13 @@ export interface ProductPackageOption {
   price: number;
 }
 
+export interface ProductSizeChart {
+  title?: string;
+  headers: string[];
+  rows: string[][];
+  note?: string;
+}
+
 export interface Product {
   id: string;
   slug?: string;
@@ -56,6 +63,7 @@ export interface Product {
   colors?: ProductColor[];
   sizes?: string[];
   sizeLabel?: string;
+  sizeChart?: ProductSizeChart | null;
   packageOptions?: ProductPackageOption[];
   viewerCount?: number;
   tags?: string[];

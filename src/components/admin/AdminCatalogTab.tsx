@@ -24,12 +24,14 @@ import {
   Copy,
   Clock,
   Share2,
+  Ruler,
 } from "lucide-react";
 import {
   CategoryItem,
   Product,
   ProductColor,
   ProductPackageOption,
+  ProductSizeChart,
 } from "@/types/ecommerce";
 import {
   AdminReviewInviteRecord,
@@ -127,6 +129,21 @@ export function AdminCatalogTab({
   // Sizes, package options & colors
   const [pSizeLabel, setPSizeLabel] = useState("লং সাইজ");
   const [pSizes, setPSizes] = useState("৫০, ৫২, ৫৪, ৫৬");
+  const [pSizeChartTitle, setPSizeChartTitle] = useState(
+    "বোরকা সাইজ গাইড (Size Chart)",
+  );
+  const [pSizeChartHeaders, setPSizeChartHeaders] = useState<string[]>([
+    "লং সাইজ",
+    "উচ্চতা",
+    "বডি",
+  ]);
+  const [pSizeChartRows, setPSizeChartRows] = useState<string[][]>([
+    ["৫০ ইঞ্চি", "4'10\" - 5'0\"", "ফ্রি সাইজ (৪৪\" পর্যন্ত)"],
+    ["৫২ ইঞ্চি", "5'1\" - 5'3\"", "ফ্রি সাইজ (৪৬\" পর্যন্ত)"],
+    ["৫৪ ইঞ্চি", "5'3\" - 5'5\"", "ফ্রি সাইজ (৪৮\" পর্যন্ত)"],
+    ["৫৬ ইঞ্চি", "5'5\" - 5'8\"", "ফ্রি সাইজ (৫০\" পর্যন্ত)"],
+  ]);
+  const [pSizeChartNote, setPSizeChartNote] = useState("");
   const [pPackageOptions, setPPackageOptions] = useState<ProductPackageOption[]>([
     { label: "শুধু বোরকা", price: 1050 },
     { label: "হিজাব সহ", price: 1250 },
@@ -169,6 +186,15 @@ export function AdminCatalogTab({
     setPImageUrlInput("");
     setPSizeLabel("লং সাইজ");
     setPSizes("৫০, ৫২, ৫৪, ৫৬");
+    setPSizeChartTitle("বোরকা সাইজ গাইড (Size Chart)");
+    setPSizeChartHeaders(["লং সাইজ", "উচ্চতা", "বডি"]);
+    setPSizeChartRows([
+      ["৫০ ইঞ্চি", "4'10\" - 5'0\"", "ফ্রি সাইজ (৪৪\" পর্যন্ত)"],
+      ["৫২ ইঞ্চি", "5'1\" - 5'3\"", "ফ্রি সাইজ (৪৬\" পর্যন্ত)"],
+      ["৫৪ ইঞ্চি", "5'3\" - 5'5\"", "ফ্রি সাইজ (৪৮\" পর্যন্ত)"],
+      ["৫৬ ইঞ্চি", "5'5\" - 5'8\"", "ফ্রি সাইজ (৫০\" পর্যন্ত)"],
+    ]);
+    setPSizeChartNote("");
     setPPackageOptions([
       { label: "শুধু বোরকা", price: 1050 },
       { label: "হিজাব সহ", price: 1250 },
@@ -222,6 +248,30 @@ export function AdminCatalogTab({
 
     setPSizeLabel(p.sizeLabel || "লং সাইজ");
     setPSizes((p.sizes || ["৫০", "৫২", "৫৪", "৫৬"]).join(", "));
+    const sc: ProductSizeChart | null | undefined = p.sizeChart;
+    if (sc && Array.isArray(sc.headers) && Array.isArray(sc.rows)) {
+      setPSizeChartTitle(sc.title || "");
+      setPSizeChartHeaders(sc.headers.map((h) => String(h || "")));
+      setPSizeChartRows(
+        sc.rows.map((r) => (Array.isArray(r) ? r.map((c) => String(c || "")) : [])),
+      );
+      setPSizeChartNote(sc.note || "");
+    } else {
+      const isBag = (p.category || "").toLowerCase().includes("bag");
+      setPSizeChartTitle(isBag ? "" : "বোরকা সাইজ গাইড (Size Chart)");
+      setPSizeChartHeaders(isBag ? [] : ["লং সাইজ", "উচ্চতা", "বডি"]);
+      setPSizeChartRows(
+        isBag
+          ? []
+          : [
+              ["৫০ ইঞ্চি", "4'10\" - 5'0\"", "ফ্রি সাইজ (৪৪\" পর্যন্ত)"],
+              ["৫২ ইঞ্চি", "5'1\" - 5'3\"", "ফ্রি সাইজ (৪৬\" পর্যন্ত)"],
+              ["৫৪ ইঞ্চি", "5'3\" - 5'5\"", "ফ্রি সাইজ (৪৮\" পর্যন্ত)"],
+              ["৫৬ ইঞ্চি", "5'5\" - 5'8\"", "ফ্রি সাইজ (৫০\" পর্যন্ত)"],
+            ],
+      );
+      setPSizeChartNote("");
+    }
     setPPackageOptions(
       Array.isArray(p.packageOptions) && p.packageOptions.length > 0
         ? p.packageOptions.map((o) => ({
@@ -396,6 +446,23 @@ export function AdminCatalogTab({
         }
       }
 
+      const cleanHeaders = pSizeChartHeaders.map((h) => h.trim());
+      const hasValidSizeChart =
+        cleanHeaders.some(Boolean) &&
+        pSizeChartRows.some((r) => r.some((cell) => cell.trim().length > 0));
+      const cleanSizeChart: ProductSizeChart = hasValidSizeChart
+        ? {
+            title: pSizeChartTitle.trim() || "সাইজ গাইড (Size Chart)",
+            headers: cleanHeaders.map((h, i) => h || `Column ${i + 1}`),
+            rows: pSizeChartRows
+              .filter((r) => r.some((c) => c.trim().length > 0))
+              .map((r) =>
+                cleanHeaders.map((_, colIdx) => (r[colIdx] || "").trim()),
+              ),
+            note: pSizeChartNote.trim(),
+          }
+        : { title: "", headers: [], rows: [], note: "" };
+
       const payload: Record<string, unknown> = {
         name: pName.trim(),
         ...(pSlug.trim() ? { slug: pSlug.trim() } : {}),
@@ -416,6 +483,7 @@ export function AdminCatalogTab({
         fabric: pFabric.trim() || null,
         sizeLabel: pSizeLabel.trim() || "লং সাইজ",
         sizes: sizeArray.length > 0 ? sizeArray : ["Free Size"],
+        sizeChart: cleanSizeChart,
         packageOptions: cleanPackages.length > 0 ? cleanPackages : null,
         colors: cleanColors.length > 0 ? cleanColors : null,
         shortHeadline: pShortHeadline.trim() || null,
@@ -1288,6 +1356,228 @@ export function AdminCatalogTab({
                     className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* Product Size Chart Builder */}
+            <div className="p-3.5 rounded-xl bg-white border border-gray-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-bold text-[#023F2F] flex items-center gap-1.5">
+                    <Ruler className="w-3.5 h-3.5 text-[#CD9D3B]" />
+                    <span>Product Size Chart / Guide</span>
+                  </p>
+                  <p className="text-[11px] text-gray-500">
+                    প্রোডাক্ট ডিটেইলস পেজের Size Chart মডালে ক্রেতারা এই টেবিলটি দেখতে পাবেন
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPSizeChartTitle("বোরকা সাইজ গাইড (Size Chart)");
+                      setPSizeChartHeaders(["লং সাইজ", "উচ্চতা", "বডি"]);
+                      setPSizeChartRows([
+                        ["৫০ ইঞ্চি", "4'10\" - 5'0\"", "ফ্রি সাইজ (৪৪\" পর্যন্ত)"],
+                        ["৫২ ইঞ্চি", "5'1\" - 5'3\"", "ফ্রি সাইজ (৪৬\" পর্যন্ত)"],
+                        ["৫৪ ইঞ্চি", "5'3\" - 5'5\"", "ফ্রি সাইজ (৪৮\" পর্যন্ত)"],
+                        ["৫৬ ইঞ্চি", "5'5\" - 5'8\"", "ফ্রি সাইজ (৫০\" পর্যন্ত)"],
+                      ]);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#eff6f3] text-[#023F2F] font-bold hover:bg-[#e1eee8] cursor-pointer"
+                  >
+                    Borka Template
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPSizeChartTitle("ব্যাগ ডাইমেনশন গাইড (Dimensions)");
+                      setPSizeChartHeaders(["সাইজ", "উচ্চতা", "প্রস্থ", "গভীরতা"]);
+                      setPSizeChartRows([
+                        ["Medium", "১০ ইঞ্চি", "১২ ইঞ্চি", "৪.৫ ইঞ্চি"],
+                        ["Large", "১২ ইঞ্চি", "১৪ ইঞ্চি", "৫ ইঞ্চি"],
+                      ]);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-[#fbf6ea] text-[#8a6318] font-bold hover:bg-[#f5ebd2] cursor-pointer"
+                  >
+                    Bag Template
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPSizeChartTitle("");
+                      setPSizeChartHeaders([]);
+                      setPSizeChartRows([]);
+                      setPSizeChartNote("");
+                    }}
+                    className="px-2.5 py-1 rounded-lg border border-red-200 text-red-600 font-bold hover:bg-red-50 cursor-pointer"
+                  >
+                    Hide / Clear
+                  </button>
+                </div>
+              </div>
+
+              {pSizeChartHeaders.length === 0 ? (
+                <p className="text-[11px] text-gray-400">
+                  এই প্রোডাক্টের জন্য কোনো Size Chart চালু নেই। যোগ করতে &ldquo;Borka Template&rdquo;, &ldquo;Bag Template&rdquo; অথবা নিচের &ldquo;+ Column&rdquo; বাটনে ক্লিক করুন।
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block font-bold mb-1">
+                        Modal Heading (Title)
+                      </label>
+                      <input
+                        type="text"
+                        value={pSizeChartTitle}
+                        onChange={(e) => setPSizeChartTitle(e.target.value)}
+                        placeholder="যেমন: বোরকা সাইজ গাইড (Size Chart)"
+                        className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold mb-1">
+                        Extra Note (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={pSizeChartNote}
+                        onChange={(e) => setPSizeChartNote(e.target.value)}
+                        placeholder="যেমন: ১-২ ইঞ্চি কম-বেশি হতে পারে"
+                        className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto border border-gray-200 rounded-lg">
+                    <table className="w-full text-xs">
+                      <thead className="bg-[#eff6f3]">
+                        <tr>
+                          {pSizeChartHeaders.map((header, colIdx) => (
+                            <th key={colIdx} className="p-2 border-b border-gray-200">
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="text"
+                                  value={header}
+                                  onChange={(e) =>
+                                    setPSizeChartHeaders((prev) =>
+                                      prev.map((h, i) =>
+                                        i === colIdx ? e.target.value : h,
+                                      ),
+                                    )
+                                  }
+                                  placeholder={`Column ${colIdx + 1}`}
+                                  className="w-full min-w-[90px] h-7 px-2 bg-white border border-gray-300 rounded font-bold text-[#023F2F]"
+                                />
+                                {pSizeChartHeaders.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPSizeChartHeaders((prev) =>
+                                        prev.filter((_, i) => i !== colIdx),
+                                      );
+                                      setPSizeChartRows((prev) =>
+                                        prev.map((r) =>
+                                          r.filter((_, i) => i !== colIdx),
+                                        ),
+                                      );
+                                    }}
+                                    className="text-red-500 p-1 hover:bg-red-50 rounded cursor-pointer"
+                                    aria-label="Remove column"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                )}
+                              </div>
+                            </th>
+                          ))}
+                          <th className="p-2 border-b border-gray-200 w-10" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {pSizeChartRows.map((row, rowIdx) => (
+                          <tr key={rowIdx}>
+                            {pSizeChartHeaders.map((_, colIdx) => (
+                              <td key={colIdx} className="p-1.5">
+                                <input
+                                  type="text"
+                                  value={row[colIdx] ?? ""}
+                                  onChange={(e) =>
+                                    setPSizeChartRows((prev) =>
+                                      prev.map((r, rI) => {
+                                        if (rI !== rowIdx) return r;
+                                        const nextRow = pSizeChartHeaders.map(
+                                          (__, cI) => r[cI] ?? "",
+                                        );
+                                        nextRow[colIdx] = e.target.value;
+                                        return nextRow;
+                                      }),
+                                    )
+                                  }
+                                  placeholder="Value..."
+                                  className="w-full min-w-[90px] h-7 px-2 bg-white border border-gray-200 rounded"
+                                />
+                              </td>
+                            ))}
+                            <td className="p-1.5 text-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPSizeChartRows((prev) =>
+                                    prev.filter((_, rI) => rI !== rowIdx),
+                                  )
+                                }
+                                className="p-1 text-red-500 hover:bg-red-50 rounded cursor-pointer"
+                                aria-label="Remove row"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (pSizeChartHeaders.length >= 8) return;
+                    setPSizeChartHeaders((prev) => [
+                      ...prev,
+                      prev.length === 0 ? "সাইজ" : `Column ${prev.length + 1}`,
+                    ]);
+                    setPSizeChartRows((prev) =>
+                      prev.length === 0
+                        ? [[""]]
+                        : prev.map((r) => [...r, ""]),
+                    );
+                  }}
+                  className="inline-flex items-center gap-1 font-bold text-[#023F2F] hover:underline cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>Add Column</span>
+                </button>
+                {pSizeChartHeaders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPSizeChartRows((prev) => [
+                        ...prev,
+                        pSizeChartHeaders.map(() => ""),
+                      ])
+                    }
+                    className="inline-flex items-center gap-1 font-bold text-[#023F2F] hover:underline cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>Add Size Row</span>
+                  </button>
+                )}
               </div>
             </div>
 
