@@ -32,6 +32,8 @@ import { AdminCatalogTab } from "./AdminCatalogTab";
 import { AdminOperationsTab } from "./AdminOperationsTab";
 import { AdminAccountTab } from "./AdminAccountTab";
 
+let cachedAdminOverview: AdminOverviewData | null = null;
+
 type AdminTabKey =
   | "overview"
   | "operations"
@@ -60,9 +62,13 @@ export function AdminDashboardClient({
   );
 
   const [activeTab, setActiveTab] = useState<AdminTabKey>("overview");
-  const [overview, setOverview] = useState<AdminOverviewData | null>(null);
+  const [overview, setOverview] = useState<AdminOverviewData | null>(
+    () => (hasVerifiedIdentity && effectiveRole === "admin" ? cachedAdminOverview : null),
+  );
   const [isRefreshingOverview, setIsRefreshingOverview] = useState(false);
-  const [hasFetchedInitial, setHasFetchedInitial] = useState(false);
+  const [hasFetchedInitial, setHasFetchedInitial] = useState(() =>
+    Boolean(hasVerifiedIdentity && effectiveRole === "admin" && cachedAdminOverview),
+  );
   const [isSavingConfig, setIsSavingConfig] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
@@ -71,7 +77,9 @@ export function AdminDashboardClient({
     try {
       const res = await axiosInstance.get("/admin/v1/overview");
       setErrorBanner(null);
-      setOverview(res.data?.data || null);
+      const next = res.data?.data || null;
+      cachedAdminOverview = next;
+      setOverview(next);
     } catch (err) {
       setErrorBanner(
         extractApiErrorMessage(err, "অ্যাডমিন তথ্য লোড করা যায়নি"),
@@ -83,15 +91,20 @@ export function AdminDashboardClient({
   }, []);
 
   useEffect(() => {
-    if (isSessionLoading || !hasVerifiedIdentity || effectiveRole !== "admin")
+    if (!hasVerifiedIdentity) {
+      cachedAdminOverview = null;
       return;
+    }
+    if (effectiveRole !== "admin") return;
     let active = true;
     axiosInstance
       .get("/admin/v1/overview")
       .then((res) => {
         if (!active) return;
         setErrorBanner(null);
-        setOverview(res.data?.data || null);
+        const next = res.data?.data || null;
+        cachedAdminOverview = next;
+        setOverview(next);
       })
       .catch((err) => {
         if (!active) return;
@@ -105,11 +118,11 @@ export function AdminDashboardClient({
     return () => {
       active = false;
     };
-  }, [isSessionLoading, hasVerifiedIdentity, effectiveRole]);
+  }, [hasVerifiedIdentity, effectiveRole]);
 
   const isLoadingOverview =
     isRefreshingOverview ||
-    (!hasFetchedInitial && !isSessionLoading && effectiveRole === "admin");
+    (!hasFetchedInitial && effectiveRole === "admin");
 
   useEffect(() => {
     if (isSessionLoading || sessionNetworkError) return;
@@ -175,7 +188,10 @@ export function AdminDashboardClient({
     }
   };
 
-  if (isSessionLoading || (effectiveRole === "admin" && isLoadingOverview && !overview)) {
+  if (
+    (!hasVerifiedIdentity && isSessionLoading) ||
+    (effectiveRole === "admin" && isLoadingOverview && !overview)
+  ) {
     return (
       <div className="min-h-screen bg-[#f5f7f6] p-6 animate-pulse space-y-6">
         <div className="h-16 bg-white rounded-2xl max-w-7xl mx-auto" />

@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Heart, Eye, ShoppingBag, ShoppingCart } from "lucide-react";
+import { Heart, Eye, ShoppingBag, ShoppingCart, Star } from "lucide-react";
 import { Product } from "@/types/ecommerce";
 import { useCart } from "@/context/CartContext";
 import { useStore } from "@/context/StoreContext";
@@ -27,6 +27,17 @@ function ProductCardBase({
 
   const wishlisted = isWishlisted(product.id);
   const detailHref = `/product/${product.slug || product.id}`;
+  const reviewCount =
+    typeof product.reviewsCount === "number"
+      ? product.reviewsCount
+      : Array.isArray(product.reviews)
+        ? product.reviews.length
+        : 0;
+  const ratingValue =
+    typeof product.rating === "number" && product.rating > 0
+      ? Number(product.rating.toFixed(1))
+      : 0;
+  const hasReviews = reviewCount > 0 && ratingValue > 0;
 
   const handleAddToCartOnly = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -150,6 +161,30 @@ function ProductCardBase({
               {product.name}
             </h3>
           </Link>
+
+          {hasReviews && (
+            <div
+              className="flex items-center justify-center gap-1 pt-0.5 text-[11px]"
+              aria-label={`Rated ${ratingValue} out of 5 from ${reviewCount} reviews`}
+            >
+              <div className="flex items-center gap-0.5">
+                {[1, 2, 3, 4, 5].map((starIdx) => (
+                  <Star
+                    key={starIdx}
+                    className={`w-3 h-3 ${
+                      starIdx <= Math.round(ratingValue)
+                        ? "fill-[#CD9D3B] text-[#CD9D3B]"
+                        : "text-gray-300"
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="font-bold text-[#141917]">
+                {ratingValue.toFixed(1)}
+              </span>
+              <span className="text-gray-400">({reviewCount})</span>
+            </div>
+          )}
 
           <div
             className="h-6 flex items-center justify-center text-xs sm:text-[13px] font-extrabold"

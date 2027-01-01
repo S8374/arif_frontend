@@ -44,8 +44,10 @@ export function TrustFeaturesBar() {
     <section className="w-full bg-[#f8faf9] border-t border-gray-200 py-7 sm:py-9 px-3 sm:px-6">
       <div className="max-w-6xl mx-auto grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         {items.map((item, idx) => {
+          const positionalIcons = [Truck, RotateCcw, ShieldCheck, Headphones];
           const Icon =
-            ICON_MAP[item.icon as keyof typeof ICON_MAP] || ShieldCheck;
+            ICON_MAP[item.icon as keyof typeof ICON_MAP] ||
+            positionalIcons[idx % positionalIcons.length];
           return (
             <div
               key={idx}

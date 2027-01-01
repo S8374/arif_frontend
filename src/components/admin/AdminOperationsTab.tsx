@@ -42,6 +42,7 @@ export function AdminOperationsTab({
   const [couponMin, setCouponMin] = useState(0);
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
   const [courierDrafts, setCourierDrafts] = useState<Record<string, string>>({});
+  const [busyQuestionId, setBusyQuestionId] = useState<string | null>(null);
 
   // Admin edit user / reset user password state
   const [editingUser, setEditingUser] = useState<AdminUserRecord | null>(null);
@@ -332,46 +333,103 @@ export function AdminOperationsTab({
               এখনো কোনো প্রশ্ন আসেনি
             </p>
           ) : (
-            <div className="space-y-3 max-h-80 overflow-y-auto text-xs">
-              {questions.map((q) => (
-                <div
-                  key={q.id}
-                  className="p-3 rounded-xl border border-gray-200 space-y-2"
-                >
-                  <p className="font-bold text-gray-900">
-                    {q.product?.name}: &ldquo;{q.question}&rdquo;
-                  </p>
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      value={answerDrafts[q.id] ?? q.answer ?? ""}
-                      onChange={(e) =>
-                        setAnswerDrafts((prev) => ({
-                          ...prev,
-                          [q.id]: e.target.value,
-                        }))
-                      }
-                      placeholder="Write reply..."
-                      className="flex-1 h-8 px-2.5 border border-gray-300 rounded-lg"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void onAction(
-                          "patch",
-                          `/admin/v1/questions/${q.id}`,
-                          { answer: answerDrafts[q.id] || q.answer || "" },
-                          "প্রশ্নের উত্তর সংরক্ষিত হয়েছে",
-                        )
-                      }
-                      className="h-8 px-3 bg-[#023F2F] text-white font-bold rounded-lg flex items-center gap-1 cursor-pointer"
-                    >
-                      <Send className="w-3 h-3" />
-                      <span>Reply</span>
-                    </button>
+            <div className="space-y-3 max-h-96 overflow-y-auto text-xs">
+              {questions.map((q) => {
+                const draftValue = answerDrafts[q.id] ?? q.answer ?? "";
+                const isBusy = busyQuestionId === q.id;
+                return (
+                  <div
+                    key={q.id}
+                    className="p-3.5 rounded-xl border border-gray-200 bg-[#f9fbfa] space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-2 py-0.5 rounded bg-white border border-gray-200 text-[10px] font-bold text-[#023F2F] truncate max-w-[200px]">
+                            {q.product?.name || "Product"}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              q.answer
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-amber-100 text-amber-800"
+                            }`}
+                          >
+                            {q.answer ? "Answered" : "Pending Reply"}
+                          </span>
+                        </div>
+                        <p className="font-bold text-gray-900 pt-1 leading-relaxed">
+                          &ldquo;{q.question}&rdquo;
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={async () => {
+                          setBusyQuestionId(q.id);
+                          try {
+                            await onAction(
+                              "delete",
+                              `/admin/v1/questions/${q.id}`,
+                              undefined,
+                              "প্রশ্নটি মুছে ফেলা হয়েছে",
+                            );
+                          } finally {
+                            setBusyQuestionId(null);
+                          }
+                        }}
+                        className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                        aria-label="Delete question"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={draftValue}
+                        onChange={(e) =>
+                          setAnswerDrafts((prev) => ({
+                            ...prev,
+                            [q.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="ক্রেতার প্রশ্নের উত্তর লিখুন..."
+                        className="flex-1 h-9 px-3 bg-white border border-gray-300 rounded-lg focus:outline-none focus:border-[#023F2F]"
+                      />
+                      <button
+                        type="button"
+                        disabled={isBusy || !draftValue.trim()}
+                        onClick={async () => {
+                          const cleanAnswer = draftValue.trim();
+                          if (!cleanAnswer) return;
+                          setBusyQuestionId(q.id);
+                          try {
+                            await onAction(
+                              "patch",
+                              `/admin/v1/questions/${q.id}`,
+                              { answer: cleanAnswer },
+                              "প্রশ্নের উত্তর সংরক্ষিত হয়েছে",
+                            );
+                          } finally {
+                            setBusyQuestionId(null);
+                          }
+                        }}
+                        className="h-9 px-3.5 bg-[#023F2F] hover:bg-[#01291e] disabled:opacity-50 text-white font-bold rounded-lg flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Send className="w-3.5 h-3.5 text-[#CD9D3B]" />
+                        )}
+                        <span>{q.answer ? "Update" : "Reply"}</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

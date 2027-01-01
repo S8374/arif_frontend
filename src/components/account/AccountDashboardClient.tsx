@@ -64,9 +64,20 @@ export function AccountDashboardClient({
     showToast,
   } = useStore();
   const effectiveRole = user?.role || initialVerifiedUser?.role;
-  const hasVerifiedIdentity = Boolean(
-    (isAuthenticated && user) || initialVerifiedUser,
-  );
+  const displayUser =
+    user ||
+    (initialVerifiedUser
+      ? {
+          id: initialVerifiedUser.id,
+          email: initialVerifiedUser.email,
+          name: initialVerifiedUser.name,
+          role: initialVerifiedUser.role,
+          phone: initialVerifiedUser.phone || undefined,
+          address: undefined as string | undefined,
+          bio: undefined as string | undefined,
+        }
+      : null);
+  const hasVerifiedIdentity = Boolean((isAuthenticated && user) || displayUser);
 
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -207,7 +218,7 @@ export function AccountDashboardClient({
     router,
   ]);
 
-  if (isSessionLoading) {
+  if (!displayUser && isSessionLoading) {
     return (
       <div className="min-h-screen flex flex-col bg-[#f7faf8]">
         <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
@@ -223,7 +234,7 @@ export function AccountDashboardClient({
     );
   }
 
-  if (sessionNetworkError && !user) {
+  if (sessionNetworkError && !displayUser) {
     return (
       <div className="min-h-screen flex flex-col bg-[#f7faf8] text-[#141917]">
         <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
@@ -250,7 +261,7 @@ export function AccountDashboardClient({
     );
   }
 
-  if (!isAuthenticated || !user) {
+  if (!displayUser) {
     return (
       <div className="min-h-screen flex flex-col bg-white text-[#141917] w-full max-w-full overflow-x-hidden">
         <Header onOpenMobileMenu={() => setIsMobileMenuOpen(true)} />
@@ -319,21 +330,23 @@ export function AccountDashboardClient({
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
             <div className="flex items-center gap-4">
               <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-[#CD9D3B] text-white flex items-center justify-center text-2xl font-black shadow-md shrink-0">
-                {(user.name || "U").charAt(0).toUpperCase()}
+                {(displayUser.name || "U").charAt(0).toUpperCase()}
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
-                    {user.name}
+                    {displayUser.name}
                   </h1>
                   <span className="px-2.5 py-0.5 rounded-lg bg-[#CD9D3B]/20 text-[#f3d48c] border border-[#CD9D3B]/40 text-[10px] font-bold uppercase tracking-wider">
-                    {user.role === "admin" ? "Store Admin" : "Verified Customer"}
+                    {displayUser.role === "admin"
+                      ? "Store Admin"
+                      : "Verified Customer"}
                   </span>
                 </div>
                 <p className="text-xs text-emerald-100/90">
-                  {user.email || user.phone}
+                  {displayUser.email || displayUser.phone}
                 </p>
-                {user.role === "admin" && (
+                {displayUser.role === "admin" && (
                   <Link
                     href="/admin"
                     className="inline-flex items-center gap-1.5 mt-1 px-3 py-1 rounded-lg bg-[#CD9D3B] hover:bg-[#b8892c] text-white text-[11px] font-bold transition-colors"
@@ -595,10 +608,11 @@ export function AccountDashboardClient({
                     </button>
                   </div>
                   <p className="text-xs font-semibold text-gray-800">
-                    {user.name} ({user.phone || "No phone set"})
+                    {displayUser.name} ({displayUser.phone || "No phone set"})
                   </p>
                   <p className="text-xs text-gray-500">
-                    {user.address || "এখনো ডেলিভারি ঠিকানা যুক্ত করা হয়নি। Settings থেকে ঠিকানা যোগ করুন।"}
+                    {displayUser.address ||
+                      "এখনো ডেলিভারি ঠিকানা যুক্ত করা হয়নি। Settings থেকে ঠিকানা যোগ করুন।"}
                   </p>
                 </div>
               </div>

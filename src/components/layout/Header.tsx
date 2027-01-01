@@ -61,6 +61,17 @@ export function Header({
   const searchPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const accountTarget =
+      isAuthenticated && user
+        ? user.role === "admin"
+          ? "/admin"
+          : "/account"
+        : "/login";
+    router.prefetch(accountTarget);
+    router.prefetch("/shop");
+  }, [router, isAuthenticated, user]);
+
+  useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
         userMenuRef.current &&
@@ -354,6 +365,7 @@ export function Header({
                     {user.role === "admin" ? (
                       <Link
                         href="/admin"
+                        prefetch={true}
                         onClick={() => setIsUserMenuOpen(false)}
                         className="flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold text-[#023F2F] bg-[#eff6f3]/70 hover:bg-[#eff6f3] transition-colors"
                       >
@@ -364,6 +376,7 @@ export function Header({
                       <>
                         <Link
                           href="/account"
+                          prefetch={true}
                           onClick={() => setIsUserMenuOpen(false)}
                           className="flex items-center gap-2 px-3.5 py-2 text-xs text-gray-700 hover:bg-[#eff6f3] hover:text-[#023F2F] transition-colors font-medium"
                         >
@@ -372,6 +385,7 @@ export function Header({
                         </Link>
                         <Link
                           href="/account"
+                          prefetch={true}
                           onClick={() => setIsUserMenuOpen(false)}
                           className="flex items-center gap-2 px-3.5 py-2 text-xs text-gray-700 hover:bg-[#eff6f3] hover:text-[#023F2F] transition-colors"
                         >

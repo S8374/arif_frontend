@@ -19,7 +19,7 @@ async function probeAuthMe(
   token: string,
 ): Promise<{ result: ServerSessionResult; shouldRetry: boolean }> {
   try {
-    const res = await fetch(`${backendBase}/auth/v1/me`, {
+    const res = await fetch(`${backendBase}/auth/v1/me?lite=1`, {
       headers: {
         Authorization: `Bearer ${token}`,
         Cookie: `smri_token=${token}`,

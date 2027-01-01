@@ -858,10 +858,29 @@ export function ShopCatalogClient() {
                         {p.category}
                       </span>
                       {p.fabric && <span>{p.fabric}</span>}
-                      <span className="inline-flex items-center gap-0.5 text-[#CD9D3B] font-bold">
-                        <Star className="w-3 h-3 fill-[#CD9D3B]" />
-                        {p.rating || 4.9}
-                      </span>
+                      {(p.reviewsCount ?? p.reviews?.length ?? 0) > 0 &&
+                        (p.rating ?? 0) > 0 && (
+                          <span className="inline-flex items-center gap-1 text-[#CD9D3B] font-bold">
+                            <span className="inline-flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((starIdx) => (
+                                <Star
+                                  key={starIdx}
+                                  className={`w-3 h-3 ${
+                                    starIdx <= Math.round(p.rating || 0)
+                                      ? "fill-[#CD9D3B] text-[#CD9D3B]"
+                                      : "text-gray-300"
+                                  }`}
+                                />
+                              ))}
+                            </span>
+                            <span className="text-[#141917]">
+                              {(p.rating || 0).toFixed(1)}
+                            </span>
+                            <span className="text-gray-400 font-normal">
+                              ({p.reviewsCount ?? p.reviews?.length ?? 0})
+                            </span>
+                          </span>
+                        )}
                     </div>
 
                     <Link href={detailHref} className="block">

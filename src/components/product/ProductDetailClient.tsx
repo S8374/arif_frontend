@@ -17,6 +17,8 @@ import {
   CheckCircle2,
   Heart,
   Ruler,
+  HelpCircle,
+  MessageSquare,
   X,
   Truck,
   RotateCcw,
@@ -38,7 +40,7 @@ import { FloatingContact } from "@/components/layout/FloatingContact";
 import { TrustFeaturesBar } from "@/components/home/TrustFeaturesBar";
 import { ProductCard } from "@/components/home/ProductCard";
 import { SafeImage } from "@/components/ui/SafeImage";
-import { Product, ProductReview } from "@/types/ecommerce";
+import { Product, ProductQuestionItem, ProductReview } from "@/types/ecommerce";
 import type { ServerProductDetailPayload } from "@/lib/server-store-data";
 
 const QuickViewModal = dynamic(
@@ -288,13 +290,22 @@ export function ProductDetailClient({
     desc: boolean;
     info: boolean;
     reviews: boolean;
+    qna: boolean;
   }>({
     desc: true,
     info: false,
     reviews: false,
+    qna: Boolean(initialData?.product?.questions?.length),
   });
 
   const [isSizeGuideOpen, setIsSizeGuideOpen] = useState(false);
+  const [isAskQuestionOpen, setIsAskQuestionOpen] = useState(false);
+  const [questionText, setQuestionText] = useState("");
+  const [questionError, setQuestionError] = useState<string | null>(null);
+  const [isSubmittingQuestion, setIsSubmittingQuestion] = useState(false);
+  const [questionsList, setQuestionsList] = useState<ProductQuestionItem[]>(
+    () => initialData?.product?.questions || [],
+  );
 
   const [reviewsList, setReviewsList] = useState<ProductReview[]>(
     () => initialData?.product?.reviews || [],
@@ -326,6 +337,13 @@ export function ProductDetailClient({
         if (payload?.product) {
           setDetailedProduct(payload.product);
           setReviewsList(payload.product.reviews || []);
+          setQuestionsList(payload.product.questions || []);
+          if (
+            Array.isArray(payload.product.questions) &&
+            payload.product.questions.length > 0
+          ) {
+            setOpenAccordions((prev) => ({ ...prev, qna: true }));
+          }
         }
         if (Array.isArray(payload?.relatedProducts)) {
           setRelatedList(payload.relatedProducts);
@@ -495,8 +513,43 @@ export function ProductDetailClient({
     `আসসালামু আলাইকুম, আমি "${product.name}" অর্ডার করতে চাচ্ছি।\n${selectedColor ? `কালার: ${selectedColor}\n` : ""}সাইজ: ${selectedSize}\nসেট অপশন: ${activeOption.label}\nমূল্য: Tk ${currentPrice}`
   );
 
-  const toggleAccordion = (key: "desc" | "info" | "reviews") => {
+  const toggleAccordion = (key: "desc" | "info" | "reviews" | "qna") => {
     setOpenAccordions((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleQuestionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanQuestion = questionText.trim();
+    if (!cleanQuestion || isSubmittingQuestion) return;
+    setQuestionError(null);
+    setIsSubmittingQuestion(true);
+    try {
+      const res = await axiosInstance.post(
+        `/store/v1/products/${product.id}/questions`,
+        { question: cleanQuestion },
+      );
+      const savedQuestion: ProductQuestionItem = res.data?.data || {
+        id: `q-${Date.now()}`,
+        productId: product.id,
+        question: cleanQuestion,
+        answer: null,
+        createdAt: new Date().toISOString(),
+      };
+      setQuestionsList((prev) => [savedQuestion, ...prev]);
+      setQuestionText("");
+      setIsAskQuestionOpen(false);
+      setOpenAccordions((prev) => ({ ...prev, qna: true }));
+      showToast(
+        "আপনার প্রশ্নটি সফলভাবে পাঠানো হয়েছে! অ্যাডমিন উত্তর দিলে এখানে দেখতে পাবেন।",
+        "success",
+      );
+    } catch (err) {
+      const msg = extractApiErrorMessage(err, "প্রশ্ন পাঠানো যায়নি");
+      setQuestionError(msg);
+      showToast(msg, "error");
+    } finally {
+      setIsSubmittingQuestion(false);
+    }
   };
 
   const handleAddReview = async (e: React.FormEvent, tokenValue: string) => {
@@ -698,6 +751,28 @@ export function ProductDetailClient({
               <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#141917] leading-snug">
                 {product.name}
               </h1>
+              {reviewsList.length > 0 && (
+                <div className="flex items-center gap-2 pt-0.5 text-xs">
+                  <div className="flex items-center gap-0.5">
+                    {[1, 2, 3, 4, 5].map((starIdx) => (
+                      <Star
+                        key={starIdx}
+                        className={`w-3.5 h-3.5 ${
+                          starIdx <= Math.round(product.rating || 5)
+                            ? "fill-[#CD9D3B] text-[#CD9D3B]"
+                            : "text-gray-300"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="font-bold text-[#141917]">
+                    {(product.rating || 5).toFixed(1)}
+                  </span>
+                  <span className="text-gray-500">
+                    ({reviewsList.length}টি ক্রেতা রিভিউ)
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Price Row */}
@@ -983,6 +1058,17 @@ export function ProductDetailClient({
                     ? "Out of stock • Pre-order via WhatsApp"
                     : "In stock • Ready to ship"}
                 </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuestionError(null);
+                    setIsAskQuestionOpen(true);
+                  }}
+                  className="text-gray-700 hover:text-[#023F2F] inline-flex items-center gap-1 font-bold touch-manipulation cursor-pointer"
+                >
+                  <HelpCircle className="w-3.5 h-3.5 text-[#CD9D3B]" />
+                  <span>Ask a Question</span>
+                </button>
               </div>
               <div className="w-full h-2 rounded-md bg-gray-100 overflow-hidden">
                 <div className="h-full w-full striped-stock-bar rounded-md" />
@@ -1186,6 +1272,83 @@ export function ProductDetailClient({
               </div>
             )}
           </div>
+
+          {/* Bar 4: Customer Questions & Admin Answers */}
+          <div className="border border-gray-200 rounded-lg overflow-hidden">
+            <button
+              type="button"
+              onClick={() => toggleAccordion("qna")}
+              className="w-full h-11 flex items-center justify-between bg-[#f4f7f5] hover:bg-[#e9efec] transition-colors text-left cursor-pointer"
+            >
+              <span className="px-4 text-xs sm:text-sm font-bold text-[#141917] inline-flex items-center gap-2">
+                <span>Questions &amp; Answers ({questionsList.length})</span>
+              </span>
+              <span className="w-11 h-11 bg-[#023F2F] text-white flex items-center justify-center shrink-0">
+                {openAccordions.qna ? (
+                  <Minus className="w-4 h-4" />
+                ) : (
+                  <Plus className="w-4 h-4" />
+                )}
+              </span>
+            </button>
+
+            {openAccordions.qna && (
+              <div className="p-5 sm:p-6 bg-white space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
+                  <p className="text-xs text-gray-600">
+                    প্রোডাক্টের কাপড়, সাইজ বা ডেলিভারি নিয়ে প্রশ্ন থাকলে সরাসরি জিজ্ঞাসা করুন।
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuestionError(null);
+                      setIsAskQuestionOpen(true);
+                    }}
+                    className="h-8 px-3.5 rounded-lg bg-[#023F2F] hover:bg-[#01291e] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <HelpCircle className="w-3.5 h-3.5 text-[#CD9D3B]" />
+                    <span>নতুন প্রশ্ন করুন</span>
+                  </button>
+                </div>
+
+                {questionsList.length === 0 ? (
+                  <p className="text-xs text-gray-400 text-center py-4">
+                    এখনো কোনো প্রশ্ন করা হয়নি — প্রথম প্রশ্নটি করুন!
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {questionsList.map((q) => (
+                      <div
+                        key={q.id}
+                        className="p-3.5 rounded-xl border border-gray-200/80 bg-[#f9fbfa] space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-xs font-bold text-[#141917] flex items-start gap-2">
+                            <MessageSquare className="w-3.5 h-3.5 text-[#CD9D3B] shrink-0 mt-0.5" />
+                            <span>প্রশ্ন: {q.question}</span>
+                          </p>
+                          <span className="text-[10px] text-gray-400 shrink-0">
+                            {new Date(q.createdAt).toLocaleDateString("en-GB")}
+                          </span>
+                        </div>
+
+                        {q.answer ? (
+                          <div className="ml-5 p-2.5 rounded-lg bg-[#eff6f3] border border-[#023F2F]/15 text-xs text-[#023F2F]">
+                            <span className="font-bold">অ্যাডমিনের উত্তর: </span>
+                            <span className="text-gray-800">{q.answer}</span>
+                          </div>
+                        ) : (
+                          <p className="ml-5 text-[11px] font-medium text-amber-700">
+                            উত্তর অপেক্ষমাণ — শীঘ্রই অ্যাডমিন উত্তর দেবেন
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* CENTERED CUSTOMER REVIEWS SECTION */}
@@ -1381,6 +1544,59 @@ export function ProductDetailClient({
               >
                 বুঝেছি
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Ask a Question Modal */}
+      {isAskQuestionOpen && (
+        <div className="fixed inset-0 z-50 overflow-y-auto">
+          <div
+            onClick={() => setIsAskQuestionOpen(false)}
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+          />
+          <div className="flex min-h-full items-center justify-center p-4">
+            <div className="relative w-full max-w-md bg-white rounded-2xl p-6 shadow-2xl z-10 space-y-4">
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+                <h3 className="text-sm font-bold text-[#023F2F] inline-flex items-center gap-2">
+                  <HelpCircle className="w-4 h-4 text-[#CD9D3B]" />
+                  <span>প্রোডাক্ট সম্পর্কে প্রশ্ন করুন</span>
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setIsAskQuestionOpen(false)}
+                  className="text-gray-400 hover:text-gray-800 cursor-pointer"
+                  aria-label="Close modal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <form onSubmit={handleQuestionSubmit} className="space-y-3">
+                {questionError && (
+                  <p className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                    {questionError}
+                  </p>
+                )}
+                <textarea
+                  rows={3}
+                  required
+                  value={questionText}
+                  onChange={(e) => setQuestionText(e.target.value)}
+                  placeholder={`"${product.name}" সম্পর্কে আপনার প্রশ্ন লিখুন...`}
+                  className="w-full p-3 text-xs border border-gray-300 rounded-lg focus:outline-none focus:border-[#023F2F]"
+                />
+                <button
+                  type="submit"
+                  disabled={isSubmittingQuestion || !questionText.trim()}
+                  className="w-full h-10 bg-[#023F2F] hover:bg-[#01291e] disabled:opacity-60 text-white text-xs font-bold rounded-lg cursor-pointer inline-flex items-center justify-center gap-1.5"
+                >
+                  {isSubmittingQuestion && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                  <span>প্রশ্ন পাঠান</span>
+                </button>
+              </form>
             </div>
           </div>
         </div>

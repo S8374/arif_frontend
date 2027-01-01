@@ -29,7 +29,7 @@ async function probeSession(
   token: string,
 ): Promise<{ outcome: ProxySessionCheck; retry: boolean }> {
   try {
-    const res = await fetch(`${backendBase}/auth/v1/me`, {
+    const res = await fetch(`${backendBase}/auth/v1/me?lite=1`, {
       headers: {
         Authorization: `Bearer ${token}`,
         Cookie: `smri_token=${token}`,

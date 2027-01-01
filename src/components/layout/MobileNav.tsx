@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   X,
   Home,
@@ -15,6 +15,7 @@ import {
   LogOut,
   Phone,
   LayoutDashboard,
+  Loader2,
 } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
@@ -33,10 +34,29 @@ export function MobileNav({
   onSelectCategory,
 }: MobileNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { totalItems, wishlist, setIsCartOpen, setIsWishlistOpen } = useCart();
   const { user, isAuthenticated, logout } = useAuth();
   const { navbarItems, siteConfig } = useStore();
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
+  const [pendingRoute, setPendingRoute] = useState<{
+    from: string;
+    to: string;
+  } | null>(null);
+  const startPending = (href: string) => {
+    if (pathname === href) return;
+    setPendingRoute({ from: pathname, to: href });
+    window.setTimeout(() => {
+      setPendingRoute((cur) => (cur?.to === href ? null : cur));
+    }, 1800);
+  };
+  const isNavPending = (href: string) =>
+    Boolean(
+      pendingRoute &&
+        pendingRoute.to === href &&
+        pendingRoute.from === pathname &&
+        pathname !== href,
+    );
   const primaryColor = siteConfig.primaryColor || "#023F2F";
   const accentColor = siteConfig.accentColor || "#CD9D3B";
   const accountHref =
@@ -45,6 +65,12 @@ export function MobileNav({
         ? "/admin"
         : "/account"
       : "/login";
+
+  useEffect(() => {
+    router.prefetch("/");
+    router.prefetch("/shop");
+    router.prefetch(accountHref);
+  }, [router, accountHref]);
 
   const visibleNavItems = navbarItems.filter((n) => n.isVisible !== false);
 
@@ -222,24 +248,54 @@ export function MobileNav({
       >
         <Link
           href="/"
-          className={`flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl transition-all active:scale-95 ${
-            pathname === "/" ? "font-bold" : "text-gray-600 hover:text-[#023F2F]"
+          prefetch={true}
+          onClick={() => startPending("/")}
+          className={`touch-manipulation flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl transition-transform duration-100 active:scale-90 ${
+            pathname === "/" || isNavPending("/")
+              ? "font-bold"
+              : "text-gray-600 hover:text-[#023F2F]"
           }`}
-          style={pathname === "/" ? { color: primaryColor } : undefined}
+          style={
+            pathname === "/" || isNavPending("/")
+              ? { color: primaryColor }
+              : undefined
+          }
         >
-          <Home className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={pathname === "/" ? 2.4 : 1.9} />
+          {isNavPending("/") ? (
+            <Loader2 className="w-6 h-6 sm:w-7 sm:h-7 animate-spin" />
+          ) : (
+            <Home
+              className="w-6 h-6 sm:w-7 sm:h-7"
+              strokeWidth={pathname === "/" ? 2.4 : 1.9}
+            />
+          )}
           <span className="text-[11px] font-semibold leading-none">Home</span>
         </Link>
 
         <Link
           href="/shop"
-          className={`relative flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl transition-all active:scale-95 ${
-            pathname === "/shop" ? "font-bold" : "text-gray-600 hover:text-[#023F2F]"
+          prefetch={true}
+          onClick={() => startPending("/shop")}
+          className={`touch-manipulation relative flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl transition-transform duration-100 active:scale-90 ${
+            pathname === "/shop" || isNavPending("/shop")
+              ? "font-bold"
+              : "text-gray-600 hover:text-[#023F2F]"
           }`}
-          style={pathname === "/shop" ? { color: primaryColor } : undefined}
+          style={
+            pathname === "/shop" || isNavPending("/shop")
+              ? { color: primaryColor }
+              : undefined
+          }
         >
           <div className="relative flex items-center justify-center">
-            <Sparkles className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={pathname === "/shop" ? 2.4 : 1.9} />
+            {isNavPending("/shop") ? (
+              <Loader2 className="w-6 h-6 sm:w-7 sm:h-7 animate-spin" />
+            ) : (
+              <Sparkles
+                className="w-6 h-6 sm:w-7 sm:h-7"
+                strokeWidth={pathname === "/shop" ? 2.4 : 1.9}
+              />
+            )}
             <span
               className="absolute -top-1.5 -right-3.5 px-1.5 py-0.5 text-white text-[8px] font-extrabold rounded-md leading-none shadow-2xs"
               style={{ backgroundColor: primaryColor }}
@@ -253,7 +309,7 @@ export function MobileNav({
         <button
           type="button"
           onClick={() => setIsCartOpen(true)}
-          className="relative flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl text-gray-700 hover:text-[#023F2F] transition-all active:scale-95 cursor-pointer"
+          className="touch-manipulation relative flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl text-gray-700 hover:text-[#023F2F] transition-transform duration-100 active:scale-90 cursor-pointer"
         >
           <div className="relative">
             <ShoppingCart className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={1.9} />
@@ -273,7 +329,7 @@ export function MobileNav({
             e.preventDefault();
             setIsWishlistOpen(true);
           }}
-          className="relative flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl text-gray-700 hover:text-[#023F2F] transition-all active:scale-95 cursor-pointer"
+          className="touch-manipulation relative flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl text-gray-700 hover:text-[#023F2F] transition-transform duration-100 active:scale-90 cursor-pointer"
         >
           <div className="relative">
             <Heart className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={1.9} />
@@ -291,25 +347,39 @@ export function MobileNav({
 
         <Link
           href={accountHref}
-          className={`flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl transition-all active:scale-95 ${
-            pathname === "/account" || pathname === "/admin" || pathname === "/login"
+          prefetch={true}
+          onClick={() => startPending(accountHref)}
+          className={`touch-manipulation flex flex-col items-center justify-center min-h-[48px] gap-1 rounded-xl transition-transform duration-100 active:scale-90 ${
+            pathname === "/account" ||
+            pathname === "/admin" ||
+            pathname === "/login" ||
+            isNavPending(accountHref)
               ? "font-bold"
               : "text-gray-600 hover:text-[#023F2F]"
           }`}
           style={
-            pathname === "/account" || pathname === "/admin" || pathname === "/login"
+            pathname === "/account" ||
+            pathname === "/admin" ||
+            pathname === "/login" ||
+            isNavPending(accountHref)
               ? { color: primaryColor }
               : undefined
           }
         >
-          <User
-            className="w-6 h-6 sm:w-7 sm:h-7"
-            strokeWidth={
-              pathname === "/account" || pathname === "/admin" || pathname === "/login"
-                ? 2.4
-                : 1.9
-            }
-          />
+          {isNavPending(accountHref) ? (
+            <Loader2 className="w-6 h-6 sm:w-7 sm:h-7 animate-spin" />
+          ) : (
+            <User
+              className="w-6 h-6 sm:w-7 sm:h-7"
+              strokeWidth={
+                pathname === "/account" ||
+                pathname === "/admin" ||
+                pathname === "/login"
+                  ? 2.4
+                  : 1.9
+              }
+            />
+          )}
           <span className="text-[11px] font-semibold leading-none">
             {isAuthenticated && user?.role === "admin" ? "Admin" : "Account"}
           </span>

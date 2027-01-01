@@ -2,7 +2,15 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { X, ShoppingBag, Heart, Plus, Minus, ArrowRight } from "lucide-react";
+import {
+  X,
+  ShoppingBag,
+  Heart,
+  Plus,
+  Minus,
+  ArrowRight,
+  Star,
+} from "lucide-react";
 import { Product } from "@/types/ecommerce";
 import { useCart } from "@/context/CartContext";
 import { SafeImage } from "@/components/ui/SafeImage";
@@ -79,6 +87,31 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                 <h2 className="text-lg sm:text-xl font-bold text-[#141917] pr-8">
                   {product.name}
                 </h2>
+
+                {(product.reviewsCount ?? product.reviews?.length ?? 0) > 0 &&
+                  (product.rating ?? 0) > 0 && (
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((starIdx) => (
+                          <Star
+                            key={starIdx}
+                            className={`w-3.5 h-3.5 ${
+                              starIdx <= Math.round(product.rating || 0)
+                                ? "fill-[#CD9D3B] text-[#CD9D3B]"
+                                : "text-gray-300"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="font-bold text-[#141917]">
+                        {(product.rating || 0).toFixed(1)}
+                      </span>
+                      <span className="text-gray-500">
+                        ({product.reviewsCount ?? product.reviews?.length ?? 0}{" "}
+                        reviews)
+                      </span>
+                    </div>
+                  )}
 
                 <div className="flex items-baseline gap-2.5">
                   {product.originalPrice && (
