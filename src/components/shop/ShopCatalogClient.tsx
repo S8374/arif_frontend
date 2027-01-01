@@ -49,8 +49,6 @@ type ShopSortValue =
   | "rating"
   | "newest";
 
-const SIZE_OPTIONS = ["৫০", "৫২", "৫৪", "৫৬", "Free Size"];
-
 export function ShopCatalogClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -305,10 +303,67 @@ export function ShopCatalogClient() {
     new Map(
       categories
         .filter((c) => c.isActive !== false)
+        .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
         .map((c) => [c.slug || c.id, c]),
     ).values(),
   );
   const activeCatObj = visibleCategories.find((c) => c.slug === urlCategory);
+
+  const activeCatalogProducts = useMemo(
+    () => storeProducts.filter((p) => p.isActive !== false),
+    [storeProducts],
+  );
+
+  const categoryCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of activeCatalogProducts) {
+      const slug = (p.categorySlug || "").trim();
+      if (slug) map.set(slug, (map.get(slug) || 0) + 1);
+    }
+    return map;
+  }, [activeCatalogProducts]);
+
+  const dynamicSizeOptions = useMemo(() => {
+    const pool =
+      draftCategory && draftCategory !== "all"
+        ? activeCatalogProducts.filter(
+            (p) =>
+              (p.categorySlug || "").toLowerCase() ===
+                draftCategory.toLowerCase() ||
+              (p.category || "")
+                .toLowerCase()
+                .includes(draftCategory.replace(/-/g, " ").toLowerCase()),
+          )
+        : activeCatalogProducts;
+    const sizeSet = new Set<string>();
+    for (const p of pool.length > 0 ? pool : activeCatalogProducts) {
+      for (const s of p.sizes || []) {
+        const clean = s.trim();
+        if (clean) sizeSet.add(clean);
+      }
+    }
+    return Array.from(sizeSet);
+  }, [activeCatalogProducts, draftCategory]);
+
+  const dynamicFabricOptions = useMemo(() => {
+    const pool =
+      draftCategory && draftCategory !== "all"
+        ? activeCatalogProducts.filter(
+            (p) =>
+              (p.categorySlug || "").toLowerCase() ===
+                draftCategory.toLowerCase() ||
+              (p.category || "")
+                .toLowerCase()
+                .includes(draftCategory.replace(/-/g, " ").toLowerCase()),
+          )
+        : activeCatalogProducts;
+    const fabSet = new Set<string>();
+    for (const p of pool.length > 0 ? pool : activeCatalogProducts) {
+      const fab = (p.fabric || "").trim();
+      if (fab) fabSet.add(fab);
+    }
+    return Array.from(fabSet).slice(0, 8);
+  }, [activeCatalogProducts, draftCategory]);
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#141917] w-full max-w-full overflow-x-hidden">
@@ -375,7 +430,7 @@ export function ShopCatalogClient() {
                 </div>
               </div>
 
-              {/* Category Filter */}
+              {/* Category Filter (All Categories + Real Counts) */}
               <div className="space-y-2">
                 <label className="block font-bold text-gray-800">
                   Category
@@ -390,22 +445,26 @@ export function ShopCatalogClient() {
                         : "bg-white text-gray-700 border-gray-200 hover:border-[#023F2F]"
                     }`}
                   >
-                    All Categories
+                    All Categories ({activeCatalogProducts.length})
                   </button>
-                  {visibleCategories.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setDraftCategory(cat.slug)}
-                      className={`px-3 py-1.5 rounded-lg font-semibold border cursor-pointer transition-colors ${
-                        draftCategory === cat.slug
-                          ? "bg-[#023F2F] text-white border-[#023F2F]"
-                          : "bg-white text-gray-700 border-gray-200 hover:border-[#023F2F]"
-                      }`}
-                    >
-                      {cat.name}
-                    </button>
-                  ))}
+                  {visibleCategories.map((cat) => {
+                    const count =
+                      categoryCounts.get(cat.slug) ?? cat._count?.products ?? 0;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setDraftCategory(cat.slug)}
+                        className={`px-3 py-1.5 rounded-lg font-semibold border cursor-pointer transition-colors ${
+                          draftCategory === cat.slug
+                            ? "bg-[#023F2F] text-white border-[#023F2F]"
+                            : "bg-white text-gray-700 border-gray-200 hover:border-[#023F2F]"
+                        }`}
+                      >
+                        {cat.name} ({count})
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -490,26 +549,57 @@ export function ShopCatalogClient() {
                 </div>
               </div>
 
-              {/* Size Selector */}
-              <div className="space-y-2">
-                <label className="block font-bold text-gray-800">Size</label>
-                <div className="flex flex-wrap gap-1.5">
-                  {SIZE_OPTIONS.map((sz) => (
-                    <button
-                      key={sz}
-                      type="button"
-                      onClick={() => setDraftSize(draftSize === sz ? "" : sz)}
-                      className={`h-8 px-3 rounded-lg font-semibold border cursor-pointer ${
-                        draftSize === sz
-                          ? "bg-[#023F2F] text-white border-[#023F2F]"
-                          : "bg-white text-gray-700 border-gray-200"
-                      }`}
-                    >
-                      {sz}
-                    </button>
-                  ))}
+              {/* Size Selector (Dynamic from Products) */}
+              {dynamicSizeOptions.length > 0 && (
+                <div className="space-y-2">
+                  <label className="block font-bold text-gray-800">Size</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {dynamicSizeOptions.map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        onClick={() => setDraftSize(draftSize === sz ? "" : sz)}
+                        className={`h-8 px-3 rounded-lg font-semibold border cursor-pointer transition-colors ${
+                          draftSize === sz
+                            ? "bg-[#023F2F] text-white border-[#023F2F]"
+                            : "bg-white text-gray-700 border-gray-200 hover:border-[#023F2F]"
+                        }`}
+                      >
+                        {sz}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* Fabric / Material Filter (Dynamic from Products) */}
+              {dynamicFabricOptions.length > 0 && (
+                <div className="space-y-2">
+                  <label className="block font-bold text-gray-800">
+                    Fabric / Material
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {dynamicFabricOptions.map((fab) => {
+                      const active =
+                        draftQuery.trim().toLowerCase() === fab.toLowerCase();
+                      return (
+                        <button
+                          key={fab}
+                          type="button"
+                          onClick={() => setDraftQuery(active ? "" : fab)}
+                          className={`px-2.5 py-1.5 rounded-lg font-semibold border cursor-pointer transition-colors ${
+                            active
+                              ? "bg-[#023F2F] text-white border-[#023F2F]"
+                              : "bg-white text-gray-700 border-gray-200 hover:border-[#023F2F]"
+                          }`}
+                        >
+                          {fab}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Availability */}
               <label className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-200 cursor-pointer">
@@ -580,6 +670,44 @@ export function ShopCatalogClient() {
             </button>
           )}
         </div>
+
+        {/* One-Click Quick Category Bar (Always Shows All Active Categories + Counts) */}
+        {visibleCategories.length > 0 && (
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 text-xs">
+            <button
+              type="button"
+              onClick={() => pushShopParams({ category: null })}
+              className={`h-8 px-3.5 rounded-lg font-bold border whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                urlCategory === "all"
+                  ? "bg-[#023F2F] text-white border-[#023F2F] shadow-2xs"
+                  : "bg-white text-gray-700 border-gray-200 hover:border-[#023F2F] hover:text-[#023F2F]"
+              }`}
+            >
+              All Categories ({activeCatalogProducts.length})
+            </button>
+            {visibleCategories.map((cat) => {
+              const count =
+                categoryCounts.get(cat.slug) ?? cat._count?.products ?? 0;
+              const isSelected = urlCategory === cat.slug;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() =>
+                    pushShopParams({ category: isSelected ? null : cat.slug })
+                  }
+                  className={`h-8 px-3.5 rounded-lg font-bold border whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                    isSelected
+                      ? "bg-[#023F2F] text-white border-[#023F2F] shadow-2xs"
+                      : "bg-white text-gray-700 border-gray-200 hover:border-[#023F2F] hover:text-[#023F2F]"
+                  }`}
+                >
+                  {cat.name} ({count})
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Minimal Toolbar Row: Filter Button (Left) | View Mode Switcher (Center) | Sort Dropdown (Right) */}
         <div className="flex flex-wrap items-center justify-between gap-3 py-2.5 border-t border-b border-gray-100">
