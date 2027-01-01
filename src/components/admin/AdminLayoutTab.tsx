@@ -56,10 +56,11 @@ export function AdminLayoutTab({
   heroSlides,
   sections,
   categories,
-  products,
+  products: _products,
   onSaveSiteConfig,
   onAction,
 }: AdminLayoutTabProps) {
+  void _products;
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const navFormRef = useRef<HTMLFormElement>(null);
@@ -113,57 +114,67 @@ export function AdminLayoutTab({
   const [slideExtraImages, setSlideExtraImages] = useState("");
   const [slideOrder, setSlideOrder] = useState(5);
 
-  const pageOptions = [
-    { href: "/", label: "Home Page", autoBtn: "Visit Store" },
-    {
-      href: "/#categories",
-      label: "All Categories Band",
-      autoBtn: "Browse Categories",
-    },
-    {
-      href: "/shop",
-      label: "All Products Catalog Page",
-      autoBtn: "Shop All Products",
-    },
-    {
-      href: "/shop?collection=new",
-      label: "New Arrivals Catalog",
-      autoBtn: "Shop New Arrivals",
-    },
-    {
-      href: "/shop?collection=top-selling",
-      label: "Top Selling Catalog",
-      autoBtn: "Shop Top Selling",
-    },
+  const topNavPageOptions = [
+    { href: "/shop", label: "All Products (Shop Page)", autoBtn: "Shop All Products" },
+    { href: "/", label: "Home Page", autoBtn: "Visit Home" },
   ];
-  const sectionOptions = sections.map((s) => ({
-    href: `/#${s.key}`,
-    label: s.title,
-    autoBtn: `Shop ${s.title}`,
-  }));
-  const categoryOptions = categories.map((c) => ({
-    href: `/#cat-${c.slug}`,
-    label: c.name,
-    autoBtn: `Shop ${c.name}`,
-  }));
-  const productOptions = products
-    .filter((p) => p.isActive !== false)
-    .map((p) => ({
-      href: `/product/${p.slug || p.id}`,
-      label: p.name,
-      autoBtn: `Shop ${p.name.split(" ").slice(0, 3).join(" ")}`,
+  const heroPageOptions = [
+    { href: "/shop", label: "All Products (Shop Page)", autoBtn: "Shop All Products" },
+  ];
+
+  // Auto-ensure every active category has its Homepage Section suggestion
+  const visibleSections = sections.filter((s) => s.isVisible !== false);
+  const sectionSlugs = new Set(
+    sections
+      .filter((s) => s.filterType === "category" && s.filterCategorySlug)
+      .map((s) => s.filterCategorySlug!),
+  );
+  const mergedSectionOptions = [
+    ...visibleSections.map((s) => ({
+      href: `/#${s.key}`,
+      label: s.title,
+      autoBtn: `Shop ${s.title}`,
+    })),
+    ...categories
+      .filter((c) => c.isActive !== false && !sectionSlugs.has(c.slug))
+      .map((c) => ({
+        href: `/#${c.slug}`,
+        label: c.name,
+        autoBtn: `Shop ${c.name}`,
+      })),
+  ];
+
+  // Category links filter the Shop page dynamically (?category=slug)
+  const categoryFilterOptions = categories
+    .filter((c) => c.isActive !== false)
+    .map((c) => ({
+      href: `/shop?category=${c.slug}`,
+      label: c.name,
+      autoBtn: `Shop ${c.name}`,
     }));
 
-  const destinationOptions = [
-    ...pageOptions,
-    ...sectionOptions,
-    ...categoryOptions,
-    ...productOptions,
+  const subNavDestinationOptions = [
+    ...categoryFilterOptions,
+    ...mergedSectionOptions,
   ];
+  const topNavDestinationOptions = [
+    ...mergedSectionOptions,
+    ...topNavPageOptions,
+    ...categoryFilterOptions,
+  ];
+  const heroDestinationOptions = [
+    ...mergedSectionOptions,
+    ...heroPageOptions,
+    ...categoryFilterOptions,
+  ];
+
+  const activeNavOptions = navParentId
+    ? subNavDestinationOptions
+    : topNavDestinationOptions;
 
   const handleSelectHeroDestination = (val: string) => {
     setSlideBtnLink(val);
-    const matched = destinationOptions.find((opt) => opt.href === val);
+    const matched = heroDestinationOptions.find((opt) => opt.href === val);
     if (matched) {
       setSlideBtnText(matched.autoBtn);
     }
@@ -172,8 +183,8 @@ export function AdminLayoutTab({
   const resetNavForm = () => {
     setEditingNavId(null);
     setNavLabel("");
-    const defOpt = sectionOptions[0] || destinationOptions[0];
-    setNavHref(defOpt?.href || "/#new-arrivals");
+    const defOpt = mergedSectionOptions[0] || topNavPageOptions[0];
+    setNavHref(defOpt?.href || "/shop");
     setNavParentId("");
     setNavOrder(10);
   };
@@ -184,8 +195,12 @@ export function AdminLayoutTab({
   ) => {
     setEditingNavId(item.id);
     setNavLabel(item.label || "");
-    setNavHref(item.href || sectionOptions[0]?.href || "/");
-    setNavParentId(forcedParentId ?? item.parentId ?? "");
+    const nextParentId = forcedParentId ?? item.parentId ?? "";
+    setNavParentId(nextParentId);
+    const fallbackOpt = nextParentId
+      ? subNavDestinationOptions[0]
+      : topNavDestinationOptions[0];
+    setNavHref(item.href || fallbackOpt?.href || "/shop");
     setNavOrder(item.sortOrder ?? 0);
     navFormRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
@@ -239,8 +254,8 @@ export function AdminLayoutTab({
     setSlideSubtitle("টাকা ছাড়");
     setSlideDurationBadge("মাত্র ২৪ ঘণ্টার জন্য!");
     setSlideDesc("");
-    const defOpt = sectionOptions[0] || destinationOptions[0];
-    setSlideBtnLink(defOpt?.href || "/#new-arrivals");
+    const defOpt = mergedSectionOptions[0] || heroPageOptions[0];
+    setSlideBtnLink(defOpt?.href || "/shop");
     setSlideBtnText(defOpt?.autoBtn || "Shop Collection");
     setSlideImgUrl("");
     setSlideExtraImages("");
@@ -258,8 +273,8 @@ export function AdminLayoutTab({
     setSlideSubtitle(s.subtitle || "");
     setSlideDurationBadge(s.durationBadge || "");
     setSlideDesc(s.description || "");
-    const link = s.buttonLink || "/#new-arrivals";
-    const matched = destinationOptions.find((opt) => opt.href === link);
+    const link = s.buttonLink || "/shop";
+    const matched = heroDestinationOptions.find((opt) => opt.href === link);
     setSlideBtnLink(link);
     setSlideBtnText(s.buttonText || matched?.autoBtn || "Shop Collection");
     setSlideImgUrl(s.imageUrl || s.image || "");
@@ -469,12 +484,34 @@ export function AdminLayoutTab({
               </label>
               <select
                 value={navParentId}
-                onChange={(e) => setNavParentId(e.target.value)}
+                onChange={(e) => {
+                  const nextParent = e.target.value;
+                  setNavParentId(nextParent);
+                  const nextPool = nextParent
+                    ? subNavDestinationOptions
+                    : topNavDestinationOptions;
+                  if (nextPool.length > 0 && !nextPool.some((o) => o.href === navHref)) {
+                    const firstOpt = nextPool[0];
+                    setNavHref(firstOpt.href);
+                    if (
+                      !navLabel.trim() ||
+                      topNavDestinationOptions.some((o) => o.label === navLabel.trim()) ||
+                      subNavDestinationOptions.some((o) => o.label === navLabel.trim())
+                    ) {
+                      setNavLabel(firstOpt.label);
+                    }
+                  }
+                }}
                 className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
               >
                 <option value="">Top-Level Navbar Item</option>
                 {navbarItems
-                  .filter((nav) => nav.id !== editingNavId)
+                  .filter(
+                    (nav) =>
+                      nav.id !== editingNavId &&
+                      nav.href !== "/" &&
+                      nav.label.trim().toLowerCase() !== "home",
+                  )
                   .map((nav) => (
                     <option key={nav.id} value={nav.id}>
                       Sub-Nav inside: {nav.label}
@@ -499,60 +536,55 @@ export function AdminLayoutTab({
 
             <div className="sm:col-span-2">
               <label className="block font-bold text-gray-700 mb-1">
-                Link Destination (Select from Dropdown) *
+                {navParentId
+                  ? "Category / Section Filter (Sub-Nav Only) *"
+                  : "Link Destination (Select from Dropdown) *"}
               </label>
               <select
                 value={navHref}
                 onChange={(e) => {
                   const href = e.target.value;
                   setNavHref(href);
-                  const matched = destinationOptions.find(
+                  const matched = activeNavOptions.find(
                     (o) => o.href === href,
                   );
                   if (
                     matched &&
                     (!navLabel.trim() ||
-                      destinationOptions.some((o) => o.label === navLabel.trim()))
+                      topNavDestinationOptions.some((o) => o.label === navLabel.trim()) ||
+                      subNavDestinationOptions.some((o) => o.label === navLabel.trim()))
                   ) {
                     setNavLabel(matched.label);
                   }
                 }}
                 className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold text-[#023F2F]"
               >
-                {navHref &&
-                  !destinationOptions.some((o) => o.href === navHref) && (
-                    <option value={navHref}>Current Destination</option>
-                  )}
-                <optgroup label="Store Pages">
-                  {pageOptions.map((opt) => (
-                    <option key={`page-${opt.href}`} value={opt.href}>
-                      Page: {opt.label}
-                    </option>
-                  ))}
-                </optgroup>
-                {sectionOptions.length > 0 && (
+                {navHref && !activeNavOptions.some((o) => o.href === navHref) && (
+                  <option value={navHref}>Current Destination</option>
+                )}
+                {categoryFilterOptions.length > 0 && (
+                  <optgroup label="Product Categories (Filter Shop Products)">
+                    {categoryFilterOptions.map((opt) => (
+                      <option key={`cat-${opt.href}`} value={opt.href}>
+                        Category Filter: {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {mergedSectionOptions.length > 0 && (
                   <optgroup label="Homepage Sections">
-                    {sectionOptions.map((opt) => (
+                    {mergedSectionOptions.map((opt) => (
                       <option key={`sec-${opt.href}`} value={opt.href}>
                         Section: {opt.label}
                       </option>
                     ))}
                   </optgroup>
                 )}
-                {categoryOptions.length > 0 && (
-                  <optgroup label="Categories">
-                    {categoryOptions.map((opt) => (
-                      <option key={`cat-${opt.href}`} value={opt.href}>
-                        Category: {opt.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {productOptions.length > 0 && (
-                  <optgroup label="Products">
-                    {productOptions.map((opt) => (
-                      <option key={`prod-${opt.href}`} value={opt.href}>
-                        Product: {opt.label}
+                {!navParentId && (
+                  <optgroup label="Shop &amp; Home Pages">
+                    {topNavPageOptions.map((opt) => (
+                      <option key={`page-${opt.href}`} value={opt.href}>
+                        Page: {opt.label}
                       </option>
                     ))}
                   </optgroup>
@@ -1210,43 +1242,34 @@ export function AdminLayoutTab({
                 className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold text-[#023F2F]"
               >
                 {slideBtnLink &&
-                  !destinationOptions.some((o) => o.href === slideBtnLink) && (
+                  !heroDestinationOptions.some((o) => o.href === slideBtnLink) && (
                     <option value={slideBtnLink}>Current Destination</option>
                   )}
-                <optgroup label="Store Pages">
-                  {pageOptions.map((opt) => (
-                    <option key={`hpage-${opt.href}`} value={opt.href}>
-                      Page: {opt.label}
-                    </option>
-                  ))}
-                </optgroup>
-                {sectionOptions.length > 0 && (
+                {mergedSectionOptions.length > 0 && (
                   <optgroup label="Homepage Sections">
-                    {sectionOptions.map((opt) => (
+                    {mergedSectionOptions.map((opt) => (
                       <option key={`hsec-${opt.href}`} value={opt.href}>
                         Section: {opt.label}
                       </option>
                     ))}
                   </optgroup>
                 )}
-                {categoryOptions.length > 0 && (
-                  <optgroup label="Categories">
-                    {categoryOptions.map((opt) => (
+                {categoryFilterOptions.length > 0 && (
+                  <optgroup label="Product Categories (Filter Shop Products)">
+                    {categoryFilterOptions.map((opt) => (
                       <option key={`hcat-${opt.href}`} value={opt.href}>
-                        Category: {opt.label}
+                        Category Filter: {opt.label}
                       </option>
                     ))}
                   </optgroup>
                 )}
-                {productOptions.length > 0 && (
-                  <optgroup label="Products">
-                    {productOptions.map((opt) => (
-                      <option key={`hprod-${opt.href}`} value={opt.href}>
-                        Product: {opt.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
+                <optgroup label="Shop All Page">
+                  {heroPageOptions.map((opt) => (
+                    <option key={`hpage-${opt.href}`} value={opt.href}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </div>
 
