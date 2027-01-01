@@ -60,8 +60,6 @@ interface ProductDetailClientProps {
 }
 
 interface ProductReviewTokenControlsProps {
-  ratingValue: number;
-  reviewCount: number;
   isReviewFormOpen: boolean;
   setIsReviewFormOpen: React.Dispatch<React.SetStateAction<boolean>>;
   newReviewName: string;
@@ -75,8 +73,6 @@ interface ProductReviewTokenControlsProps {
 }
 
 function ProductReviewTokenControls({
-  ratingValue,
-  reviewCount,
   isReviewFormOpen,
   setIsReviewFormOpen,
   newReviewName,
@@ -91,61 +87,30 @@ function ProductReviewTokenControls({
   const searchParams = useSearchParams();
   const reviewToken = (searchParams.get("reviewToken") || "").trim();
 
+  if (!reviewToken) return null;
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-10">
-        <div className="flex flex-col items-center">
-          <div className="flex items-center gap-0.5 text-[#CD9D3B]">
-            {[...Array(5)].map((_, i) => (
-              <Star
-                key={i}
-                className={`w-4 h-4 ${
-                  reviewCount > 0 && i < Math.round(ratingValue || 5)
-                    ? "fill-[#CD9D3B] text-[#CD9D3B]"
-                    : "text-gray-300"
-                }`}
-              />
-            ))}
-          </div>
-          <p className="text-xs text-gray-600 mt-1">
-            {reviewCount > 0
-              ? `${Number(ratingValue).toFixed(1)} out of 5 (${reviewCount} reviews)`
-              : "এখনো কোনো রিভিউ দেওয়া হয়নি"}
-          </p>
-        </div>
-
-        <div className="hidden sm:block h-10 w-[1px] bg-gray-200" />
-
-        {!reviewToken ? (
-          <div className="px-4 py-2 rounded-lg bg-[#eff6f3] border border-[#023F2F]/15 text-[11px] font-semibold text-[#023F2F] inline-flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#CD9D3B] shrink-0" />
-            <span>
-              শুধুমাত্র অ্যাডমিনের পাঠানো নির্ধারিত রিভিউ লিংকের মাধ্যমে ক্রেতারা রিভিউ দিতে পারবেন
-            </span>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setIsReviewFormOpen((prev) => !prev)}
-              className="px-5 py-2.5 rounded-xl bg-[#023F2F] hover:bg-[#01291f] text-white text-xs font-bold transition shadow-xs"
-            >
-              {isReviewFormOpen ? "Cancel review" : "Write Verified Review"}
-            </button>
-            <Link
-              href={`/review/${encodeURIComponent(reviewToken)}`}
-              className="px-3.5 py-2 rounded-xl border border-[#023F2F]/20 bg-[#eff6f3] hover:bg-[#e3efe9] text-[#023F2F] text-xs font-semibold transition"
-            >
-              Open review page
-            </Link>
-          </div>
-        )}
+    <section className="mt-8 p-5 rounded-xl border border-[#023F2F]/15 bg-[#f9fbfa] text-center space-y-4 max-w-2xl mx-auto">
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => setIsReviewFormOpen((prev) => !prev)}
+          className="px-5 py-2.5 rounded-xl bg-[#023F2F] hover:bg-[#01291f] text-white text-xs font-bold transition shadow-xs cursor-pointer"
+        >
+          {isReviewFormOpen ? "Cancel review" : "Write Verified Review"}
+        </button>
+        <Link
+          href={`/review/${encodeURIComponent(reviewToken)}`}
+          className="px-3.5 py-2 rounded-xl border border-[#023F2F]/20 bg-[#eff6f3] hover:bg-[#e3efe9] text-[#023F2F] text-xs font-semibold transition"
+        >
+          Open review page
+        </Link>
       </div>
 
-      {reviewToken && isReviewFormOpen && (
+      {isReviewFormOpen && (
         <form
           onSubmit={(e) => onSubmitReview(e, reviewToken)}
-          className="max-w-lg mx-auto p-5 rounded-xl border border-[#023F2F]/15 bg-[#f9fbfa] text-left space-y-4 shadow-2xs"
+          className="text-left space-y-4 pt-2 border-t border-gray-200/70"
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-200/70">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#023F2F]">
@@ -222,7 +187,7 @@ function ProductReviewTokenControls({
           </button>
         </form>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -785,7 +750,10 @@ export function ProductDetailClient({
               </h1>
               {reviewsList.length > 0 && (
                 <a
-                  href="#customer-reviews"
+                  href="#product-reviews"
+                  onClick={() =>
+                    setOpenAccordions((prev) => ({ ...prev, reviews: true }))
+                  }
                   className="inline-flex items-center gap-2 pt-0.5 text-xs hover:underline"
                 >
                   <div className="flex items-center gap-0.5">
@@ -1254,105 +1222,108 @@ export function ProductDetailClient({
             )}
           </div>
 
-          {/* Bar 3: Reviews */}
-          <div className="border border-gray-200 rounded-lg overflow-hidden">
-            <button
-              type="button"
-              onClick={() => toggleAccordion("reviews")}
-              className="w-full h-11 flex items-center justify-between bg-[#f4f7f5] hover:bg-[#e9efec] transition-colors text-left cursor-pointer"
+          {/* Bar 3: Reviews — only show when real reviews exist */}
+          {reviewsList.length > 0 && (
+            <div
+              id="product-reviews"
+              className="border border-gray-200 rounded-lg overflow-hidden scroll-mt-24"
             >
-              <span className="px-4 text-xs sm:text-sm font-bold text-[#141917]">
-                Reviews ({reviewsList.length})
-              </span>
-              <span className="w-11 h-11 bg-[#023F2F] text-white flex items-center justify-center shrink-0">
-                {openAccordions.reviews ? (
-                  <Minus className="w-4 h-4" />
-                ) : (
-                  <Plus className="w-4 h-4" />
-                )}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={() => toggleAccordion("reviews")}
+                className="w-full h-11 flex items-center justify-between bg-[#f4f7f5] hover:bg-[#e9efec] transition-colors text-left cursor-pointer"
+              >
+                <span className="px-4 text-xs sm:text-sm font-bold text-[#141917]">
+                  Reviews ({reviewsList.length})
+                </span>
+                <span className="w-11 h-11 bg-[#023F2F] text-white flex items-center justify-center shrink-0">
+                  {openAccordions.reviews ? (
+                    <Minus className="w-4 h-4" />
+                  ) : (
+                    <Plus className="w-4 h-4" />
+                  )}
+                </span>
+              </button>
 
-            {openAccordions.reviews && (
-              <div className="p-5 sm:p-6 bg-white space-y-3">
-                {reviewsList.map((rev) => (
-                  <div
-                    key={rev.id}
-                    className="p-3.5 rounded-lg border border-gray-100 bg-[#f9fbfa] space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-xs text-gray-900 flex items-center gap-1.5">
-                        <span>{rev.userName}</span>
-                        {rev.verified && (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#023F2F]" />
-                        )}
-                      </span>
-                      <span className="text-[11px] text-gray-400">
-                        {rev.date}
-                      </span>
+              {openAccordions.reviews && (
+                <div className="p-5 sm:p-6 bg-white space-y-3">
+                  {reviewsList.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="p-3.5 rounded-lg border border-gray-100 bg-[#f9fbfa] space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-xs text-gray-900 flex items-center gap-1.5">
+                          <span>{rev.userName}</span>
+                          {rev.verified && (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#023F2F]" />
+                          )}
+                        </span>
+                        <span className="text-[11px] text-gray-400">
+                          {rev.date}
+                        </span>
+                      </div>
+                      <div className="flex text-[#CD9D3B]">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={`w-3.5 h-3.5 ${
+                              i < rev.rating
+                                ? "fill-[#CD9D3B]"
+                                : "text-gray-300"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <p className="text-xs text-gray-700 leading-relaxed">
+                        {rev.comment}
+                      </p>
                     </div>
-                    <div className="flex text-[#CD9D3B]">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-3.5 h-3.5 ${
-                            i < rev.rating ? "fill-[#CD9D3B]" : "text-gray-300"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <p className="text-xs text-gray-700 leading-relaxed">
-                      {rev.comment}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Bar 4: Customer Questions & Admin Answers */}
-          <div className="border border-gray-200 rounded-lg overflow-hidden">
-            <button
-              type="button"
-              onClick={() => toggleAccordion("qna")}
-              className="w-full h-11 flex items-center justify-between bg-[#f4f7f5] hover:bg-[#e9efec] transition-colors text-left cursor-pointer"
-            >
-              <span className="px-4 text-xs sm:text-sm font-bold text-[#141917] inline-flex items-center gap-2">
-                <span>Questions &amp; Answers ({questionsList.length})</span>
-              </span>
-              <span className="w-11 h-11 bg-[#023F2F] text-white flex items-center justify-center shrink-0">
-                {openAccordions.qna ? (
-                  <Minus className="w-4 h-4" />
-                ) : (
-                  <Plus className="w-4 h-4" />
-                )}
-              </span>
-            </button>
-
-            {openAccordions.qna && (
-              <div className="p-5 sm:p-6 bg-white space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
-                  <p className="text-xs text-gray-600">
-                    প্রোডাক্টের কাপড়, সাইজ বা ডেলিভারি নিয়ে প্রশ্ন থাকলে সরাসরি জিজ্ঞাসা করুন।
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuestionError(null);
-                      setIsAskQuestionOpen(true);
-                    }}
-                    className="h-8 px-3.5 rounded-lg bg-[#023F2F] hover:bg-[#01291e] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <HelpCircle className="w-3.5 h-3.5 text-[#CD9D3B]" />
-                    <span>নতুন প্রশ্ন করুন</span>
-                  </button>
+                  ))}
                 </div>
+              )}
+            </div>
+          )}
 
-                {questionsList.length === 0 ? (
-                  <p className="text-xs text-gray-400 text-center py-4">
-                    এখনো কোনো প্রশ্ন করা হয়নি — প্রথম প্রশ্নটি করুন!
-                  </p>
-                ) : (
+          {/* Bar 4: Customer Questions & Admin Answers — only show when questions exist */}
+          {questionsList.length > 0 && (
+            <div className="border border-gray-200 rounded-lg overflow-hidden">
+              <button
+                type="button"
+                onClick={() => toggleAccordion("qna")}
+                className="w-full h-11 flex items-center justify-between bg-[#f4f7f5] hover:bg-[#e9efec] transition-colors text-left cursor-pointer"
+              >
+                <span className="px-4 text-xs sm:text-sm font-bold text-[#141917] inline-flex items-center gap-2">
+                  <span>Questions &amp; Answers ({questionsList.length})</span>
+                </span>
+                <span className="w-11 h-11 bg-[#023F2F] text-white flex items-center justify-center shrink-0">
+                  {openAccordions.qna ? (
+                    <Minus className="w-4 h-4" />
+                  ) : (
+                    <Plus className="w-4 h-4" />
+                  )}
+                </span>
+              </button>
+
+              {openAccordions.qna && (
+                <div className="p-5 sm:p-6 bg-white space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-gray-100">
+                    <p className="text-xs text-gray-600">
+                      প্রোডাক্টের কাপড়, সাইজ বা ডেলিভারি নিয়ে প্রশ্ন থাকলে সরাসরি জিজ্ঞাসা করুন।
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuestionError(null);
+                        setIsAskQuestionOpen(true);
+                      }}
+                      className="h-8 px-3.5 rounded-lg bg-[#023F2F] hover:bg-[#01291e] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <HelpCircle className="w-3.5 h-3.5 text-[#CD9D3B]" />
+                      <span>নতুন প্রশ্ন করুন</span>
+                    </button>
+                  </div>
+
                   <div className="space-y-3">
                     {questionsList.map((q) => (
                       <div
@@ -1382,107 +1353,27 @@ export function ProductDetailClient({
                       </div>
                     ))}
                   </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* CENTERED CUSTOMER REVIEWS SECTION */}
-        <section
-          id="customer-reviews"
-          className="mt-10 sm:mt-12 py-6 border-t border-b border-gray-100 text-center space-y-5 scroll-mt-24"
-        >
-          <h2 className="font-display text-xl sm:text-2xl font-bold text-[#023F2F]">
-            Customer Reviews
-          </h2>
-
-          <Suspense
-            fallback={
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-10">
-                <div className="flex flex-col items-center">
-                  <div className="flex items-center gap-0.5 text-[#CD9D3B]">
-                    {[...Array(5)].map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`w-4 h-4 ${
-                          reviewsList.length > 0 && i < Math.round(liveAvgRating || 5)
-                            ? "fill-[#CD9D3B] text-[#CD9D3B]"
-                            : "text-gray-300"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <p className="text-xs text-gray-600 mt-1">
-                    {reviewsList.length > 0
-                      ? `${liveAvgRating.toFixed(1)} out of 5 (${reviewsList.length} reviews)`
-                      : "এখনো কোনো রিভিউ দেওয়া হয়নি"}
-                  </p>
                 </div>
-
-                <div className="hidden sm:block h-10 w-[1px] bg-gray-200" />
-
-                <div className="px-4 py-2 rounded-lg bg-[#eff6f3] border border-[#023F2F]/15 text-[11px] font-semibold text-[#023F2F] inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#CD9D3B] shrink-0" />
-                  <span>
-                    শুধুমাত্র অ্যাডমিনের পাঠানো নির্ধারিত রিভিউ লিংকের মাধ্যমে ক্রেতারা রিভিউ দিতে পারবেন
-                  </span>
-                </div>
-              </div>
-            }
-          >
-            <ProductReviewTokenControls
-              ratingValue={liveAvgRating}
-              reviewCount={reviewsList.length}
-              isReviewFormOpen={isReviewFormOpen}
-              setIsReviewFormOpen={setIsReviewFormOpen}
-              newReviewName={newReviewName}
-              setNewReviewName={setNewReviewName}
-              newReviewRating={newReviewRating}
-              setNewReviewRating={setNewReviewRating}
-              newReviewComment={newReviewComment}
-              setNewReviewComment={setNewReviewComment}
-              isSubmittingReview={isSubmittingReview}
-              onSubmitReview={handleAddReview}
-            />
-          </Suspense>
-
-          {reviewsList.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-left max-w-5xl mx-auto pt-2">
-              {reviewsList.map((rev) => (
-                <div
-                  key={rev.id}
-                  className="p-4 rounded-xl border border-gray-200/80 bg-[#f9fbfa] space-y-2 shadow-2xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-xs text-gray-900 flex items-center gap-1.5 truncate">
-                      <span className="truncate">{rev.userName}</span>
-                      {rev.verified && (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#023F2F] shrink-0" />
-                      )}
-                    </span>
-                    <span className="text-[10px] text-gray-400 shrink-0">
-                      {rev.date}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-0.5 text-[#CD9D3B]">
-                    {[...Array(5)].map((_, i) => (
-                      <Star
-                        key={i}
-                        className={`w-3.5 h-3.5 ${
-                          i < rev.rating ? "fill-[#CD9D3B]" : "text-gray-300"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <p className="text-xs text-gray-700 leading-relaxed">
-                    {rev.comment}
-                  </p>
-                </div>
-              ))}
+              )}
             </div>
           )}
-        </section>
+        </div>
+
+        {/* Invite-only Review Form (renders only when ?reviewToken=... is active) */}
+        <Suspense fallback={null}>
+          <ProductReviewTokenControls
+            isReviewFormOpen={isReviewFormOpen}
+            setIsReviewFormOpen={setIsReviewFormOpen}
+            newReviewName={newReviewName}
+            setNewReviewName={setNewReviewName}
+            newReviewRating={newReviewRating}
+            setNewReviewRating={setNewReviewRating}
+            newReviewComment={newReviewComment}
+            setNewReviewComment={setNewReviewComment}
+            isSubmittingReview={isSubmittingReview}
+            onSubmitReview={handleAddReview}
+          />
+        </Suspense>
 
         {/* PERSONALIZED ACTIVITY-AWARE & RELATED SUGGESTIONS */}
         {smartRecommendations.length > 0 && (
