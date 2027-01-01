@@ -499,70 +499,65 @@ export function AdminLayoutTab({
 
             <div className="sm:col-span-2">
               <label className="block font-bold text-gray-700 mb-1">
-                Link Destination *
+                Link Destination (Select from Dropdown) *
               </label>
-              <div className="flex items-center gap-2">
-                <select
-                  value={navHref}
-                  onChange={(e) => {
-                    const href = e.target.value;
-                    setNavHref(href);
-                    const matched = destinationOptions.find(
-                      (o) => o.href === href,
-                    );
-                    if (
-                      matched &&
-                      (!navLabel.trim() ||
-                        destinationOptions.some((o) => o.label === navLabel.trim()))
-                    ) {
-                      setNavLabel(matched.label);
-                    }
-                  }}
-                  className="flex-1 h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold text-[#023F2F]"
-                >
-                  {navHref &&
-                    !destinationOptions.some((o) => o.href === navHref) && (
-                      <option value={navHref}>Current Link: {navHref}</option>
-                    )}
-                  <optgroup label="Store Pages">
-                    {pageOptions.map((opt) => (
-                      <option key={`page-${opt.href}`} value={opt.href}>
-                        Page: {opt.label} ({opt.href})
+              <select
+                value={navHref}
+                onChange={(e) => {
+                  const href = e.target.value;
+                  setNavHref(href);
+                  const matched = destinationOptions.find(
+                    (o) => o.href === href,
+                  );
+                  if (
+                    matched &&
+                    (!navLabel.trim() ||
+                      destinationOptions.some((o) => o.label === navLabel.trim()))
+                  ) {
+                    setNavLabel(matched.label);
+                  }
+                }}
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold text-[#023F2F]"
+              >
+                {navHref &&
+                  !destinationOptions.some((o) => o.href === navHref) && (
+                    <option value={navHref}>Current Destination</option>
+                  )}
+                <optgroup label="Store Pages">
+                  {pageOptions.map((opt) => (
+                    <option key={`page-${opt.href}`} value={opt.href}>
+                      Page: {opt.label}
+                    </option>
+                  ))}
+                </optgroup>
+                {sectionOptions.length > 0 && (
+                  <optgroup label="Homepage Sections">
+                    {sectionOptions.map((opt) => (
+                      <option key={`sec-${opt.href}`} value={opt.href}>
+                        Section: {opt.label}
                       </option>
                     ))}
                   </optgroup>
-                  {sectionOptions.length > 0 && (
-                    <optgroup label="Homepage Sections">
-                      {sectionOptions.map((opt) => (
-                        <option key={`sec-${opt.href}`} value={opt.href}>
-                          Section: {opt.label} ({opt.href})
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {categoryOptions.length > 0 && (
-                    <optgroup label="Categories (Slug)">
-                      {categoryOptions.map((opt) => (
-                        <option key={`cat-${opt.href}`} value={opt.href}>
-                          Category: {opt.label} ({opt.href})
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {productOptions.length > 0 && (
-                    <optgroup label="Products">
-                      {productOptions.map((opt) => (
-                        <option key={`prod-${opt.href}`} value={opt.href}>
-                          Product: {opt.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-                <span className="hidden md:inline-flex items-center h-9 px-2.5 rounded-lg bg-[#eff6f3] border border-[#023F2F]/15 font-mono text-[11px] text-[#023F2F] max-w-[160px] truncate">
-                  {navHref}
-                </span>
-              </div>
+                )}
+                {categoryOptions.length > 0 && (
+                  <optgroup label="Categories">
+                    {categoryOptions.map((opt) => (
+                      <option key={`cat-${opt.href}`} value={opt.href}>
+                        Category: {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {productOptions.length > 0 && (
+                  <optgroup label="Products">
+                    {productOptions.map((opt) => (
+                      <option key={`prod-${opt.href}`} value={opt.href}>
+                        Product: {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
             </div>
 
             <div>
@@ -1203,11 +1198,11 @@ export function AdminLayoutTab({
             </div>
           )}
 
-          {/* Targeted Link Destination + Button Label (Safe Dropdown Only — Zero Manual Entry) */}
+          {/* Targeted Link Destination + Button Label (Dropdown Only — Zero Manual Links or Slugs) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-            <div>
+            <div className="sm:col-span-2">
               <label className="block font-bold text-gray-700 mb-1">
-                Link Destination *
+                Link Destination (Select from Dropdown) *
               </label>
               <select
                 value={slideBtnLink}
@@ -1216,14 +1211,12 @@ export function AdminLayoutTab({
               >
                 {slideBtnLink &&
                   !destinationOptions.some((o) => o.href === slideBtnLink) && (
-                    <option value={slideBtnLink}>
-                      Current Link: {slideBtnLink}
-                    </option>
+                    <option value={slideBtnLink}>Current Destination</option>
                   )}
                 <optgroup label="Store Pages">
                   {pageOptions.map((opt) => (
                     <option key={`hpage-${opt.href}`} value={opt.href}>
-                      Page: {opt.label} ({opt.href})
+                      Page: {opt.label}
                     </option>
                   ))}
                 </optgroup>
@@ -1231,16 +1224,16 @@ export function AdminLayoutTab({
                   <optgroup label="Homepage Sections">
                     {sectionOptions.map((opt) => (
                       <option key={`hsec-${opt.href}`} value={opt.href}>
-                        Section: {opt.label} ({opt.href})
+                        Section: {opt.label}
                       </option>
                     ))}
                   </optgroup>
                 )}
                 {categoryOptions.length > 0 && (
-                  <optgroup label="Categories (Slug)">
+                  <optgroup label="Categories">
                     {categoryOptions.map((opt) => (
                       <option key={`hcat-${opt.href}`} value={opt.href}>
-                        Category: {opt.label} ({opt.href})
+                        Category: {opt.label}
                       </option>
                     ))}
                   </optgroup>
@@ -1260,7 +1253,7 @@ export function AdminLayoutTab({
             {slideLayoutMode === "split_text" ? (
               <div>
                 <label className="block font-bold text-gray-700 mb-1">
-                  Button Label (Auto from Destination)
+                  Button Label (Auto from Selection)
                 </label>
                 <input
                   type="text"
@@ -1284,17 +1277,6 @@ export function AdminLayoutTab({
                 />
               </div>
             )}
-
-            <div>
-              <label className="block font-bold text-gray-700 mb-1">
-                Target Destination Preview
-              </label>
-              <div className="w-full h-9 px-2.5 bg-[#eff6f3] border border-[#023F2F]/15 rounded-lg flex items-center text-[11px]">
-                <span className="font-mono text-[#023F2F] truncate">
-                  {slideBtnLink || "/#new-arrivals"}
-                </span>
-              </div>
-            </div>
 
             <div>
               <label className="block font-bold text-gray-700 mb-1">

@@ -90,30 +90,19 @@ export function AdminCatalogTab({
   const [reviewVerified, setReviewVerified] = useState(true);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
-  // Category form state (supports Add & Edit + live auto-slug preview)
+  // Category form state (Add & Edit — slug is strictly auto-generated and locked)
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(
     null,
   );
   const [catName, setCatName] = useState("");
-  const [catSlug, setCatSlug] = useState("");
-  const [catSlugTouched, setCatSlugTouched] = useState(false);
   const [catImage, setCatImage] = useState(
     "https://images.unsplash.com/photo-1585487000160-6ebcfceb0d03?w=700&auto=format&fit=crop&q=85",
   );
   const [catOrder, setCatOrder] = useState(10);
 
-  const toCleanSlug = (input: string) =>
-    input
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
-
   const resetCategoryForm = () => {
     setEditingCategoryId(null);
     setCatName("");
-    setCatSlug("");
-    setCatSlugTouched(false);
     setCatImage(
       "https://images.unsplash.com/photo-1585487000160-6ebcfceb0d03?w=700&auto=format&fit=crop&q=85",
     );
@@ -123,8 +112,6 @@ export function AdminCatalogTab({
   const openEditCategory = (cat: CategoryItem) => {
     setEditingCategoryId(cat.id);
     setCatName(cat.name || "");
-    setCatSlug(cat.slug || "");
-    setCatSlugTouched(true);
     setCatImage(cat.image || "");
     setCatOrder(cat.sortOrder ?? 0);
   };
@@ -139,7 +126,6 @@ export function AdminCatalogTab({
   const [isDragOver, setIsDragOver] = useState(false);
 
   const [pName, setPName] = useState("");
-  const [pSlug, setPSlug] = useState("");
   const [pSku, setPSku] = useState("");
   const [pCategoryId, setPCategoryId] = useState("");
   const [pSubcategory, setPSubcategory] = useState("");
@@ -200,7 +186,6 @@ export function AdminCatalogTab({
     setEditingProductId(null);
     setUploadErrorMsg(null);
     setPName("");
-    setPSlug("");
     setPSku("");
     setPCategoryId(categories[0]?.id || "");
     setPSubcategory("");
@@ -253,7 +238,6 @@ export function AdminCatalogTab({
     setEditingProductId(p.id);
     setUploadErrorMsg(null);
     setPName(p.name);
-    setPSlug(p.slug || "");
     setPSku(p.sku || "");
     setPCategoryId(p.categoryId || categories[0]?.id || "");
     setPSubcategory(p.subcategory || "");
@@ -393,7 +377,6 @@ export function AdminCatalogTab({
     try {
       const payload = {
         name: catName.trim(),
-        slug: catSlug.trim() || toCleanSlug(catName) || undefined,
         image: catImage.trim(),
         sortOrder: Number(catOrder) || 0,
       };
@@ -412,7 +395,7 @@ export function AdminCatalogTab({
               isActive: true,
               showInStrip: true,
             },
-            "নতুন ক্যাটাগরি ও হোমপেজ সেকশন তৈরি হয়েছে!",
+            "নতুন ক্যাটাগরি ও হোমপেজ সেকশন অটো-তৈরি হয়েছে!",
           );
       if (ok) {
         resetCategoryForm();
@@ -505,7 +488,6 @@ export function AdminCatalogTab({
 
       const payload: Record<string, unknown> = {
         name: pName.trim(),
-        ...(pSlug.trim() ? { slug: pSlug.trim() } : {}),
         categoryId: pCategoryId,
         subcategory: pSubcategory.trim() || null,
         sku: pSku.trim() || null,
@@ -684,41 +666,20 @@ export function AdminCatalogTab({
               </button>
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-          <div>
-            <label className="block font-bold text-gray-700 mb-1">
-              Category Name *
-            </label>
-            <input
-              type="text"
-              required
-              value={catName}
-              onChange={(e) => {
-                const nextName = e.target.value;
-                setCatName(nextName);
-                if (!catSlugTouched) {
-                  setCatSlug(toCleanSlug(nextName));
-                }
-              }}
-              placeholder="e.g. Hijab & Niqab"
-              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
-            />
-          </div>
-          <div>
-            <label className="block font-bold text-gray-700 mb-1">
-              Section &amp; URL Slug
-            </label>
-            <input
-              type="text"
-              value={catSlug}
-              onChange={(e) => {
-                setCatSlugTouched(true);
-                setCatSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
-              }}
-              placeholder="hijab-niqab"
-              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-mono text-[11px]"
-            />
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Category Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={catName}
+                onChange={(e) => setCatName(e.target.value)}
+                placeholder="e.g. Hijab & Niqab"
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+              />
+            </div>
           <div className="lg:col-span-2 flex gap-1.5 items-end">
             <div className="flex-1">
               <label className="block font-bold text-gray-700 mb-1">
@@ -968,17 +929,14 @@ export function AdminCatalogTab({
                   className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
                 />
               </div>
-              <div>
-                <label className="block font-bold mb-1">
-                  URL Slug (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={pSlug}
-                  onChange={(e) => setPSlug(e.target.value)}
-                  placeholder="auto-generated-from-name"
-                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-mono"
-                />
+              <div className="flex flex-col justify-end">
+                <div className="h-9 px-3 rounded-lg bg-[#eff6f3] border border-[#023F2F]/15 flex items-center text-[11px] font-semibold text-[#023F2F]">
+                  <span>
+                    {editingProductId
+                      ? "Product URL & Slug Locked (Auto-Managed)"
+                      : "Product URL Slug Auto-Generated on Save"}
+                  </span>
+                </div>
               </div>
             </div>
 
