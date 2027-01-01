@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   Menu,
   Megaphone,
@@ -16,6 +16,7 @@ import {
   X,
   Image as ImageIcon,
   Type,
+  Check,
 } from "lucide-react";
 import {
   CategoryItem,
@@ -61,11 +62,14 @@ export function AdminLayoutTab({
 }: AdminLayoutTabProps) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
-  // Navbar form
+  const navFormRef = useRef<HTMLFormElement>(null);
+  const marqueeFormRef = useRef<HTMLFormElement>(null);
+  const sectionFormRef = useRef<HTMLFormElement>(null);
+  const heroFormRef = useRef<HTMLFormElement>(null);
+
+  // Navbar form (Targeted links only — no manual URL typing)
+  const [editingNavId, setEditingNavId] = useState<string | null>(null);
   const [navLabel, setNavLabel] = useState("");
-  const [navLinkMode, setNavLinkMode] = useState<"targeted" | "manual">(
-    "targeted",
-  );
   const [navHref, setNavHref] = useState(
     sections[0] ? `/#${sections[0].key}` : "/#new-arrivals",
   );
@@ -73,10 +77,12 @@ export function AdminLayoutTab({
   const [navOrder, setNavOrder] = useState(10);
 
   // Marquee form
+  const [editingMarqueeId, setEditingMarqueeId] = useState<string | null>(null);
   const [marqueeText, setMarqueeText] = useState("");
   const [marqueeOrder, setMarqueeOrder] = useState(10);
 
   // Section form
+  const [editingSectionId, setEditingSectionId] = useState<string | null>(null);
   const [secTitle, setSecTitle] = useState("");
   const [secSubtitle, setSecSubtitle] = useState("");
   const [secFilterType, setSecFilterType] =
@@ -85,7 +91,7 @@ export function AdminLayoutTab({
   const [secLimit, setSecLimit] = useState(8);
   const [secOrder, setSecOrder] = useState(10);
 
-  // Hero slide form (supports both "split_text" and "image_only" modes + Edit existing)
+  // Hero slide form (supports both "split_text" and "image_only" modes + Edit existing, targeted links only)
   const [editingSlideId, setEditingSlideId] = useState<string | null>(null);
   const [slideLayoutMode, setSlideLayoutMode] = useState<
     "split_text" | "image_only"
@@ -97,9 +103,6 @@ export function AdminLayoutTab({
   const [slideDurationBadge, setSlideDurationBadge] =
     useState("মাত্র ২৪ ঘণ্টার জন্য!");
   const [slideDesc, setSlideDesc] = useState("");
-  const [slideTargetPreset, setSlideTargetPreset] = useState<string>(
-    sections[0] ? `/#${sections[0].key}` : "/#new-arrivals",
-  );
   const [slideBtnText, setSlideBtnText] = useState(
     sections[0] ? `Shop ${sections[0].title}` : "Shop Collection",
   );
@@ -110,18 +113,34 @@ export function AdminLayoutTab({
   const [slideExtraImages, setSlideExtraImages] = useState("");
   const [slideOrder, setSlideOrder] = useState(5);
 
-  const sectionOptions = [
+  const pageOptions = [
+    { href: "/", label: "Home Page", autoBtn: "Visit Store" },
+    {
+      href: "/#categories",
+      label: "All Categories Band",
+      autoBtn: "Browse Categories",
+    },
     {
       href: "/shop",
       label: "All Products Catalog Page",
       autoBtn: "Shop All Products",
     },
-    ...sections.map((s) => ({
-      href: `/#${s.key}`,
-      label: s.title,
-      autoBtn: `Shop ${s.title}`,
-    })),
+    {
+      href: "/shop?collection=new",
+      label: "New Arrivals Catalog",
+      autoBtn: "Shop New Arrivals",
+    },
+    {
+      href: "/shop?collection=top-selling",
+      label: "Top Selling Catalog",
+      autoBtn: "Shop Top Selling",
+    },
   ];
+  const sectionOptions = sections.map((s) => ({
+    href: `/#${s.key}`,
+    label: s.title,
+    autoBtn: `Shop ${s.title}`,
+  }));
   const categoryOptions = categories.map((c) => ({
     href: `/#cat-${c.slug}`,
     label: c.name,
@@ -136,19 +155,79 @@ export function AdminLayoutTab({
     }));
 
   const destinationOptions = [
+    ...pageOptions,
     ...sectionOptions,
     ...categoryOptions,
     ...productOptions,
   ];
 
-  const handleSelectDestination = (val: string) => {
-    setSlideTargetPreset(val);
-    if (val === "__custom__") return;
+  const handleSelectHeroDestination = (val: string) => {
     setSlideBtnLink(val);
     const matched = destinationOptions.find((opt) => opt.href === val);
     if (matched) {
       setSlideBtnText(matched.autoBtn);
     }
+  };
+
+  const resetNavForm = () => {
+    setEditingNavId(null);
+    setNavLabel("");
+    const defOpt = sectionOptions[0] || destinationOptions[0];
+    setNavHref(defOpt?.href || "/#new-arrivals");
+    setNavParentId("");
+    setNavOrder(10);
+  };
+
+  const openEditNav = (
+    item: NavbarItem,
+    forcedParentId?: string | null,
+  ) => {
+    setEditingNavId(item.id);
+    setNavLabel(item.label || "");
+    setNavHref(item.href || sectionOptions[0]?.href || "/");
+    setNavParentId(forcedParentId ?? item.parentId ?? "");
+    setNavOrder(item.sortOrder ?? 0);
+    navFormRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  const resetMarqueeForm = () => {
+    setEditingMarqueeId(null);
+    setMarqueeText("");
+    setMarqueeOrder(10);
+  };
+
+  const openEditMarquee = (m: MarqueeItem) => {
+    setEditingMarqueeId(m.id);
+    setMarqueeText(m.text || "");
+    setMarqueeOrder(m.sortOrder ?? 0);
+    marqueeFormRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  };
+
+  const resetSectionForm = () => {
+    setEditingSectionId(null);
+    setSecTitle("");
+    setSecSubtitle("");
+    setSecFilterType("category");
+    setSecCategorySlug("");
+    setSecLimit(8);
+    setSecOrder(10);
+  };
+
+  const openEditSection = (sec: HomeSection) => {
+    setEditingSectionId(sec.id);
+    setSecTitle(sec.title || "");
+    setSecSubtitle(sec.subtitle || "");
+    setSecFilterType(sec.filterType || "category");
+    setSecCategorySlug(sec.filterCategorySlug || "");
+    setSecLimit(sec.initialLimit ?? 8);
+    setSecOrder(sec.sortOrder ?? 0);
+    sectionFormRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
   };
 
   const resetHeroForm = () => {
@@ -160,8 +239,7 @@ export function AdminLayoutTab({
     setSlideSubtitle("টাকা ছাড়");
     setSlideDurationBadge("মাত্র ২৪ ঘণ্টার জন্য!");
     setSlideDesc("");
-    const defOpt = destinationOptions[0];
-    setSlideTargetPreset(defOpt?.href || "/#new-arrivals");
+    const defOpt = sectionOptions[0] || destinationOptions[0];
     setSlideBtnLink(defOpt?.href || "/#new-arrivals");
     setSlideBtnText(defOpt?.autoBtn || "Shop Collection");
     setSlideImgUrl("");
@@ -182,13 +260,16 @@ export function AdminLayoutTab({
     setSlideDesc(s.description || "");
     const link = s.buttonLink || "/#new-arrivals";
     const matched = destinationOptions.find((opt) => opt.href === link);
-    setSlideTargetPreset(matched ? matched.href : "__custom__");
     setSlideBtnLink(link);
     setSlideBtnText(s.buttonText || matched?.autoBtn || "Shop Collection");
     setSlideImgUrl(s.imageUrl || s.image || "");
     const extras = (s.showcaseImages || []).slice(1).join(", ");
     setSlideExtraImages(extras);
     setSlideOrder(s.sortOrder ?? 0);
+    heroFormRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
   };
 
   const runBusy = async (key: string, fn: () => Promise<void>) => {
@@ -200,71 +281,90 @@ export function AdminLayoutTab({
     }
   };
 
-  const handleAddNav = async (e: React.FormEvent) => {
+  const handleSaveNav = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!navLabel.trim() || !navHref.trim()) return;
-    await runBusy("add-nav", async () => {
-      const ok = await onAction(
-        "post",
-        "/admin/v1/navbar",
-        {
-          label: navLabel.trim(),
-          href: navHref.trim(),
-          parentId: navParentId || null,
-          sortOrder: Number(navOrder) || 0,
-          isVisible: true,
-        },
-        "নেভবার মেনু যুক্ত হয়েছে",
-      );
+    await runBusy("save-nav", async () => {
+      const payload = {
+        label: navLabel.trim(),
+        href: navHref.trim(),
+        parentId: navParentId || null,
+        sortOrder: Number(navOrder) || 0,
+      };
+      const ok = editingNavId
+        ? await onAction(
+            "patch",
+            `/admin/v1/navbar/${editingNavId}`,
+            payload,
+            "নেভবার মেনু আপডেট হয়েছে",
+          )
+        : await onAction(
+            "post",
+            "/admin/v1/navbar",
+            { ...payload, isVisible: true },
+            "নেভবার মেনু যুক্ত হয়েছে",
+          );
       if (ok) {
-        setNavLabel("");
-        setNavParentId("");
+        resetNavForm();
       }
     });
   };
 
-  const handleAddMarquee = async (e: React.FormEvent) => {
+  const handleSaveMarquee = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!marqueeText.trim()) return;
-    await runBusy("add-marquee", async () => {
-      const ok = await onAction(
-        "post",
-        "/admin/v1/marquees",
-        {
-          text: marqueeText.trim(),
-          sortOrder: Number(marqueeOrder) || 0,
-          isActive: true,
-        },
-        "নতুন মার্কি ঘোষণা যুক্ত হয়েছে",
-      );
-      if (ok) setMarqueeText("");
+    await runBusy("save-marquee", async () => {
+      const payload = {
+        text: marqueeText.trim(),
+        sortOrder: Number(marqueeOrder) || 0,
+      };
+      const ok = editingMarqueeId
+        ? await onAction(
+            "patch",
+            `/admin/v1/marquees/${editingMarqueeId}`,
+            payload,
+            "মার্কি ঘোষণা আপডেট হয়েছে",
+          )
+        : await onAction(
+            "post",
+            "/admin/v1/marquees",
+            { ...payload, isActive: true },
+            "নতুন মার্কি ঘোষণা যুক্ত হয়েছে",
+          );
+      if (ok) resetMarqueeForm();
     });
   };
 
-  const handleAddSection = async (e: React.FormEvent) => {
+  const handleSaveSection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!secTitle.trim()) return;
-    await runBusy("add-sec", async () => {
-      const ok = await onAction(
-        "post",
-        "/admin/v1/sections",
-        {
-          title: secTitle.trim(),
-          subtitle: secSubtitle.trim() || null,
-          filterType: secFilterType,
-          filterCategorySlug:
-            secFilterType === "category"
-              ? secCategorySlug || categories[0]?.slug || null
-              : null,
-          initialLimit: Number(secLimit) || 8,
-          sortOrder: Number(secOrder) || 0,
-          isVisible: true,
-        },
-        "নতুন হোমপেজ সেকশন তৈরি হয়েছে",
-      );
+    await runBusy("save-sec", async () => {
+      const payload = {
+        title: secTitle.trim(),
+        subtitle: secSubtitle.trim() || null,
+        filterType: secFilterType,
+        filterCategorySlug:
+          secFilterType === "category"
+            ? secCategorySlug || categories[0]?.slug || null
+            : null,
+        initialLimit: Number(secLimit) || 8,
+        sortOrder: Number(secOrder) || 0,
+      };
+      const ok = editingSectionId
+        ? await onAction(
+            "patch",
+            `/admin/v1/sections/${editingSectionId}`,
+            payload,
+            "হোমপেজ সেকশন আপডেট হয়েছে",
+          )
+        : await onAction(
+            "post",
+            "/admin/v1/sections",
+            { ...payload, isVisible: true },
+            "নতুন হোমপেজ সেকশন তৈরি হয়েছে",
+          );
       if (ok) {
-        setSecTitle("");
-        setSecSubtitle("");
+        resetSectionForm();
       }
     });
   };
@@ -342,90 +442,68 @@ export function AdminLayoutTab({
         </div>
 
         <form
-          onSubmit={handleAddNav}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4 rounded-xl bg-[#f9fbfa] border border-gray-200/80 text-xs items-end"
+          ref={navFormRef}
+          onSubmit={handleSaveNav}
+          className="p-4 rounded-xl bg-[#f9fbfa] border-2 border-[#023F2F]/15 space-y-3 text-xs"
         >
-          <div>
-            <label className="block font-bold text-gray-700 mb-1">
-              Menu Type (Parent)
-            </label>
-            <select
-              value={navParentId}
-              onChange={(e) => setNavParentId(e.target.value)}
-              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
-            >
-              <option value="">Top-Level Navbar Item</option>
-              {navbarItems.map((nav) => (
-                <option key={nav.id} value={nav.id}>
-                  Sub-Nav inside: {nav.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          {editingNavId && (
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-200/70">
+              <span className="font-bold text-[#023F2F]">
+                Editing Menu Item: {navLabel}
+              </span>
+              <button
+                type="button"
+                onClick={resetNavForm}
+                className="text-xs text-gray-500 hover:text-gray-900 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Cancel Edit</span>
+              </button>
+            </div>
+          )}
 
-          <div>
-            <label className="block font-bold text-gray-700 mb-1">
-              Label *
-            </label>
-            <input
-              type="text"
-              required
-              value={navLabel}
-              onChange={(e) => setNavLabel(e.target.value)}
-              placeholder="e.g. Eid Collection"
-              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <label className="font-bold text-gray-700">
-                Link Destination Type *
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Menu Type (Parent)
               </label>
-              <div className="inline-flex rounded-md bg-gray-100 p-0.5 border border-gray-200 text-[10px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNavLinkMode("targeted");
-                    const matched = destinationOptions.find(
-                      (o) => o.href === navHref,
-                    );
-                    const nextOpt = matched || destinationOptions[0];
-                    if (nextOpt) {
-                      setNavHref(nextOpt.href);
-                      if (!navLabel.trim()) setNavLabel(nextOpt.label);
-                    }
-                  }}
-                  className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
-                    navLinkMode === "targeted"
-                      ? "bg-[#023F2F] text-white"
-                      : "text-gray-600"
-                  }`}
-                >
-                  Targeted Link
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNavLinkMode("manual")}
-                  className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
-                    navLinkMode === "manual"
-                      ? "bg-[#023F2F] text-white"
-                      : "text-gray-600"
-                  }`}
-                >
-                  Manual Entry
-                </button>
-              </div>
+              <select
+                value={navParentId}
+                onChange={(e) => setNavParentId(e.target.value)}
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+              >
+                <option value="">Top-Level Navbar Item</option>
+                {navbarItems
+                  .filter((nav) => nav.id !== editingNavId)
+                  .map((nav) => (
+                    <option key={nav.id} value={nav.id}>
+                      Sub-Nav inside: {nav.label}
+                    </option>
+                  ))}
+              </select>
             </div>
 
-            {navLinkMode === "targeted" ? (
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Label *
+              </label>
+              <input
+                type="text"
+                required
+                value={navLabel}
+                onChange={(e) => setNavLabel(e.target.value)}
+                placeholder="e.g. Eid Collection"
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block font-bold text-gray-700 mb-1">
+                Link Destination *
+              </label>
               <div className="flex items-center gap-2">
                 <select
-                  value={
-                    destinationOptions.some((o) => o.href === navHref)
-                      ? navHref
-                      : destinationOptions[0]?.href || ""
-                  }
+                  value={navHref}
                   onChange={(e) => {
                     const href = e.target.value;
                     setNavHref(href);
@@ -442,6 +520,17 @@ export function AdminLayoutTab({
                   }}
                   className="flex-1 h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold text-[#023F2F]"
                 >
+                  {navHref &&
+                    !destinationOptions.some((o) => o.href === navHref) && (
+                      <option value={navHref}>Current Link: {navHref}</option>
+                    )}
+                  <optgroup label="Store Pages">
+                    {pageOptions.map((opt) => (
+                      <option key={opt.href} value={opt.href}>
+                        Page: {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
                   {sectionOptions.length > 0 && (
                     <optgroup label="Homepage Sections">
                       {sectionOptions.map((opt) => (
@@ -474,49 +563,46 @@ export function AdminLayoutTab({
                   {navHref}
                 </span>
               </div>
-            ) : (
+            </div>
+
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Sort Order
+              </label>
               <input
-                type="text"
-                required
-                value={navHref}
-                onChange={(e) => setNavHref(e.target.value)}
-                placeholder="/#new-arrivals অথবা /product/slug অথবা https://..."
-                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-mono text-[11px]"
+                type="number"
+                value={navOrder}
+                onChange={(e) => setNavOrder(Number(e.target.value) || 0)}
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
               />
-            )}
-          </div>
+            </div>
 
-          <div>
-            <label className="block font-bold text-gray-700 mb-1">
-              Sort Order
-            </label>
-            <input
-              type="number"
-              value={navOrder}
-              onChange={(e) => setNavOrder(Number(e.target.value) || 0)}
-              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
-            />
+            <button
+              type="submit"
+              disabled={busyKey === "save-nav"}
+              className="h-9 px-4 bg-[#023F2F] hover:bg-[#01291e] text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 lg:col-span-5 sm:justify-self-start"
+            >
+              {busyKey === "save-nav" ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : editingNavId ? (
+                <Check className="w-3.5 h-3.5 text-[#CD9D3B]" />
+              ) : (
+                <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
+              )}
+              <span>{editingNavId ? "Update Menu" : "Add Menu"}</span>
+            </button>
           </div>
-
-          <button
-            type="submit"
-            disabled={busyKey === "add-nav"}
-            className="h-9 px-4 bg-[#023F2F] hover:bg-[#01291e] text-white font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
-          >
-            {busyKey === "add-nav" ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
-            )}
-            <span>Add Menu</span>
-          </button>
         </form>
 
         <div className="space-y-3">
           {navbarItems.map((nav) => (
             <div
               key={nav.id}
-              className="border border-gray-200 rounded-xl p-3.5 space-y-2.5 bg-white"
+              className={`border rounded-xl p-3.5 space-y-2.5 bg-white transition-colors ${
+                editingNavId === nav.id
+                  ? "border-[#023F2F] ring-1 ring-[#023F2F]/20"
+                  : "border-gray-200"
+              }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 text-xs">
@@ -532,6 +618,15 @@ export function AdminLayoutTab({
                 </div>
 
                 <div className="flex items-center gap-1.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => openEditNav(nav, "")}
+                    className="h-8 px-2.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() =>
@@ -579,7 +674,11 @@ export function AdminLayoutTab({
                   {nav.children.map((sub) => (
                     <div
                       key={sub.id}
-                      className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 px-3 py-2 rounded-lg text-xs"
+                      className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs border ${
+                        editingNavId === sub.id
+                          ? "bg-[#eff6f3] border-[#023F2F]"
+                          : "bg-gray-50 border-transparent"
+                      }`}
                     >
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-gray-800">
@@ -590,6 +689,14 @@ export function AdminLayoutTab({
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditNav(sub, nav.id)}
+                          className="text-[11px] font-semibold px-2 py-1 rounded bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="w-3 h-3" />
+                          <span>Edit</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
@@ -654,40 +761,77 @@ export function AdminLayoutTab({
           </label>
         </div>
 
-        <form onSubmit={handleAddMarquee} className="flex flex-wrap gap-2 text-xs">
-          <input
-            type="text"
-            required
-            value={marqueeText}
-            onChange={(e) => setMarqueeText(e.target.value)}
-            placeholder="নতুন অফার বা ঘোষণা লিখুন..."
-            className="flex-1 min-w-[220px] h-10 px-3 border border-gray-300 rounded-lg"
-          />
-          <input
-            type="number"
-            value={marqueeOrder}
-            onChange={(e) => setMarqueeOrder(Number(e.target.value) || 0)}
-            className="w-20 h-10 px-2.5 border border-gray-300 rounded-lg"
-            title="Sort Order"
-          />
-          <button
-            type="submit"
-            disabled={busyKey === "add-marquee"}
-            className="h-10 px-4 bg-[#023F2F] text-white font-bold rounded-lg flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
-            <span>Add Marquee</span>
-          </button>
+        <form
+          ref={marqueeFormRef}
+          onSubmit={handleSaveMarquee}
+          className="space-y-2 text-xs"
+        >
+          {editingMarqueeId && (
+            <div className="flex items-center justify-between text-[#023F2F] font-bold">
+              <span>Editing Selected Marquee</span>
+              <button
+                type="button"
+                onClick={resetMarqueeForm}
+                className="text-xs text-gray-500 hover:text-gray-900 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Cancel Edit</span>
+              </button>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <input
+              type="text"
+              required
+              value={marqueeText}
+              onChange={(e) => setMarqueeText(e.target.value)}
+              placeholder="নতুন অফার বা ঘোষণা লিখুন..."
+              className="flex-1 min-w-[220px] h-10 px-3 border border-gray-300 rounded-lg"
+            />
+            <input
+              type="number"
+              value={marqueeOrder}
+              onChange={(e) => setMarqueeOrder(Number(e.target.value) || 0)}
+              className="w-20 h-10 px-2.5 border border-gray-300 rounded-lg"
+              title="Sort Order"
+            />
+            <button
+              type="submit"
+              disabled={busyKey === "save-marquee"}
+              className="h-10 px-4 bg-[#023F2F] text-white font-bold rounded-lg flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            >
+              {busyKey === "save-marquee" ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : editingMarqueeId ? (
+                <Check className="w-3.5 h-3.5 text-[#CD9D3B]" />
+              ) : (
+                <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
+              )}
+              <span>{editingMarqueeId ? "Update Marquee" : "Add Marquee"}</span>
+            </button>
+          </div>
         </form>
 
         <div className="space-y-2">
           {marquees.map((m) => (
             <div
               key={m.id}
-              className="flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-200 text-xs"
+              className={`flex items-center justify-between gap-3 p-3 rounded-xl border text-xs ${
+                editingMarqueeId === m.id
+                  ? "border-[#023F2F] bg-[#f9fbfa]"
+                  : "border-gray-200"
+              }`}
             >
               <span className="font-medium text-gray-800 flex-1">{m.text}</span>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openEditMarquee(m)}
+                  className="px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Edit3 className="w-3 h-3" />
+                  <span>Edit</span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -738,94 +882,122 @@ export function AdminLayoutTab({
         </div>
 
         <form
-          onSubmit={handleAddSection}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 p-4 rounded-xl bg-[#f9fbfa] border border-gray-200/80 text-xs items-end"
+          ref={sectionFormRef}
+          onSubmit={handleSaveSection}
+          className="p-4 rounded-xl bg-[#f9fbfa] border-2 border-[#023F2F]/15 space-y-3 text-xs"
         >
-          <div className="lg:col-span-2">
-            <label className="block font-bold text-gray-700 mb-1">
-              Section Title *
-            </label>
-            <input
-              type="text"
-              required
-              value={secTitle}
-              onChange={(e) => setSecTitle(e.target.value)}
-              placeholder="e.g. Festive Abaya Edit"
-              className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
-            />
-          </div>
-          <div>
-            <label className="block font-bold text-gray-700 mb-1">
-              Source Filter
-            </label>
-            <select
-              value={secFilterType}
-              onChange={(e) =>
-                setSecFilterType(e.target.value as HomeSection["filterType"])
-              }
-              className="w-full h-9 px-2 bg-white border border-gray-300 rounded-lg"
-            >
-              <option value="category">By Category</option>
-              <option value="isNew">New Arrivals</option>
-              <option value="isTopSelling">Top Selling</option>
-              <option value="isFeatured">Featured</option>
-              <option value="all">All Products</option>
-            </select>
-          </div>
-          <div>
-            <label className="block font-bold text-gray-700 mb-1">
-              Category
-            </label>
-            <select
-              disabled={secFilterType !== "category"}
-              value={secCategorySlug}
-              onChange={(e) => setSecCategorySlug(e.target.value)}
-              className="w-full h-9 px-2 bg-white border border-gray-300 rounded-lg disabled:opacity-50"
-            >
-              <option value="">Select Category</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.slug}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block font-bold text-gray-700 mb-1">
-              Limit / Order
-            </label>
-            <div className="flex gap-1.5">
+          {editingSectionId && (
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-gray-200/70">
+              <span className="font-bold text-[#023F2F]">
+                Editing Section: {secTitle}
+              </span>
+              <button
+                type="button"
+                onClick={resetSectionForm}
+                className="text-xs text-gray-500 hover:text-gray-900 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Cancel Edit</span>
+              </button>
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+            <div className="lg:col-span-2">
+              <label className="block font-bold text-gray-700 mb-1">
+                Section Title *
+              </label>
               <input
-                type="number"
-                value={secLimit}
-                onChange={(e) => setSecLimit(Number(e.target.value) || 8)}
-                className="w-1/2 h-9 px-2 bg-white border border-gray-300 rounded-lg"
-                title="Product limit"
-              />
-              <input
-                type="number"
-                value={secOrder}
-                onChange={(e) => setSecOrder(Number(e.target.value) || 0)}
-                className="w-1/2 h-9 px-2 bg-white border border-gray-300 rounded-lg"
-                title="Sort order"
+                type="text"
+                required
+                value={secTitle}
+                onChange={(e) => setSecTitle(e.target.value)}
+                placeholder="e.g. Festive Abaya Edit"
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg"
               />
             </div>
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Source Filter
+              </label>
+              <select
+                value={secFilterType}
+                onChange={(e) =>
+                  setSecFilterType(e.target.value as HomeSection["filterType"])
+                }
+                className="w-full h-9 px-2 bg-white border border-gray-300 rounded-lg"
+              >
+                <option value="category">By Category</option>
+                <option value="isNew">New Arrivals</option>
+                <option value="isTopSelling">Top Selling</option>
+                <option value="isFeatured">Featured</option>
+                <option value="all">All Products</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Category
+              </label>
+              <select
+                disabled={secFilterType !== "category"}
+                value={secCategorySlug}
+                onChange={(e) => setSecCategorySlug(e.target.value)}
+                className="w-full h-9 px-2 bg-white border border-gray-300 rounded-lg disabled:opacity-50"
+              >
+                <option value="">Select Category</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.slug}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold text-gray-700 mb-1">
+                Limit / Order
+              </label>
+              <div className="flex gap-1.5">
+                <input
+                  type="number"
+                  value={secLimit}
+                  onChange={(e) => setSecLimit(Number(e.target.value) || 8)}
+                  className="w-1/2 h-9 px-2 bg-white border border-gray-300 rounded-lg"
+                  title="Product limit"
+                />
+                <input
+                  type="number"
+                  value={secOrder}
+                  onChange={(e) => setSecOrder(Number(e.target.value) || 0)}
+                  className="w-1/2 h-9 px-2 bg-white border border-gray-300 rounded-lg"
+                  title="Sort order"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={busyKey === "save-sec"}
+              className="h-9 px-3 bg-[#023F2F] text-white font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60"
+            >
+              {busyKey === "save-sec" ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : editingSectionId ? (
+                <Check className="w-3.5 h-3.5 text-[#CD9D3B]" />
+              ) : (
+                <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
+              )}
+              <span>{editingSectionId ? "Update Section" : "Add Section"}</span>
+            </button>
           </div>
-          <button
-            type="submit"
-            disabled={busyKey === "add-sec"}
-            className="h-9 px-3 bg-[#023F2F] text-white font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#CD9D3B]" />
-            <span>Add Section</span>
-          </button>
         </form>
 
         <div className="space-y-2.5">
           {sections.map((sec) => (
             <div
               key={sec.id}
-              className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-200 text-xs"
+              className={`flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border text-xs ${
+                editingSectionId === sec.id
+                  ? "border-[#023F2F] bg-[#f9fbfa]"
+                  : "border-gray-200"
+              }`}
             >
               <div>
                 <p className="font-bold text-gray-900 text-sm">
@@ -838,6 +1010,14 @@ export function AdminLayoutTab({
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openEditSection(sec)}
+                  className="px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold cursor-pointer inline-flex items-center gap-1"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Edit</span>
+                </button>
                 <button
                   type="button"
                   onClick={() =>
@@ -921,6 +1101,7 @@ export function AdminLayoutTab({
         </div>
 
         <form
+          ref={heroFormRef}
           onSubmit={handleAddHeroSlide}
           className="p-4 rounded-xl bg-[#f9fbfa] border-2 border-[#023F2F]/15 space-y-3 text-xs"
         >
@@ -1022,98 +1203,64 @@ export function AdminLayoutTab({
             </div>
           )}
 
-          {/* Targeted Link OR Manual Entry Link + Button Label (Available in BOTH modes!) */}
+          {/* Targeted Link Destination + Button Label (Safe Dropdown Only — Zero Manual Entry) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
             <div>
-              <div className="flex items-center justify-between gap-1 mb-1">
-                <label className="font-bold text-gray-700">
-                  Link Type *
-                </label>
-                <div className="inline-flex rounded-md bg-white p-0.5 border border-gray-200 text-[10px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const matched = destinationOptions.find(
-                        (o) => o.href === slideBtnLink,
-                      );
-                      const targetHref =
-                        matched?.href ||
-                        destinationOptions[0]?.href ||
-                        "/#new-arrivals";
-                      handleSelectDestination(targetHref);
-                    }}
-                    className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
-                      slideTargetPreset !== "__custom__"
-                        ? "bg-[#023F2F] text-white"
-                        : "text-gray-600"
-                    }`}
-                  >
-                    Targeted
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSlideTargetPreset("__custom__")}
-                    className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
-                      slideTargetPreset === "__custom__"
-                        ? "bg-[#023F2F] text-white"
-                        : "text-gray-600"
-                    }`}
-                  >
-                    Manual
-                  </button>
-                </div>
-              </div>
-
-              {slideTargetPreset !== "__custom__" ? (
-                <select
-                  value={slideTargetPreset}
-                  onChange={(e) => handleSelectDestination(e.target.value)}
-                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold text-[#023F2F]"
-                >
-                  {sectionOptions.length > 0 && (
-                    <optgroup label="Homepage Sections">
-                      {sectionOptions.map((opt) => (
-                        <option key={opt.href} value={opt.href}>
-                          Section: {opt.label}
-                        </option>
-                      ))}
-                    </optgroup>
+              <label className="block font-bold text-gray-700 mb-1">
+                Link Destination *
+              </label>
+              <select
+                value={slideBtnLink}
+                onChange={(e) => handleSelectHeroDestination(e.target.value)}
+                className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-semibold text-[#023F2F]"
+              >
+                {slideBtnLink &&
+                  !destinationOptions.some((o) => o.href === slideBtnLink) && (
+                    <option value={slideBtnLink}>
+                      Current Link: {slideBtnLink}
+                    </option>
                   )}
-                  {categoryOptions.length > 0 && (
-                    <optgroup label="Categories">
-                      {categoryOptions.map((opt) => (
-                        <option key={opt.href} value={opt.href}>
-                          Category: {opt.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {productOptions.length > 0 && (
-                    <optgroup label="Products">
-                      {productOptions.map((opt) => (
-                        <option key={opt.href} value={opt.href}>
-                          Product: {opt.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-              ) : (
-                <input
-                  type="text"
-                  required
-                  value={slideBtnLink}
-                  onChange={(e) => setSlideBtnLink(e.target.value)}
-                  placeholder="/#new-arrivals অথবা https://..."
-                  className="w-full h-9 px-2.5 bg-white border border-gray-300 rounded-lg font-mono text-[11px]"
-                />
-              )}
+                <optgroup label="Store Pages">
+                  {pageOptions.map((opt) => (
+                    <option key={opt.href} value={opt.href}>
+                      Page: {opt.label}
+                    </option>
+                  ))}
+                </optgroup>
+                {sectionOptions.length > 0 && (
+                  <optgroup label="Homepage Sections">
+                    {sectionOptions.map((opt) => (
+                      <option key={opt.href} value={opt.href}>
+                        Section: {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {categoryOptions.length > 0 && (
+                  <optgroup label="Categories">
+                    {categoryOptions.map((opt) => (
+                      <option key={opt.href} value={opt.href}>
+                        Category: {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {productOptions.length > 0 && (
+                  <optgroup label="Products">
+                    {productOptions.map((opt) => (
+                      <option key={opt.href} value={opt.href}>
+                        Product: {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
             </div>
 
             {slideLayoutMode === "split_text" ? (
               <div>
                 <label className="block font-bold text-gray-700 mb-1">
-                  Button Label (Auto from Section/Category)
+                  Button Label (Auto from Destination)
                 </label>
                 <input
                   type="text"
@@ -1140,23 +1287,12 @@ export function AdminLayoutTab({
 
             <div>
               <label className="block font-bold text-gray-700 mb-1">
-                {slideTargetPreset !== "__custom__"
-                  ? "Resolved Targeted URL"
-                  : "Manual URL Preview"}
+                Target Destination Preview
               </label>
-              <div className="w-full h-9 px-2.5 bg-gray-100/80 border border-gray-200 rounded-lg flex items-center justify-between gap-2 text-[11px]">
+              <div className="w-full h-9 px-2.5 bg-[#eff6f3] border border-[#023F2F]/15 rounded-lg flex items-center text-[11px]">
                 <span className="font-mono text-[#023F2F] truncate">
                   {slideBtnLink || "/#new-arrivals"}
                 </span>
-                {slideTargetPreset !== "__custom__" && (
-                  <button
-                    type="button"
-                    onClick={() => setSlideTargetPreset("__custom__")}
-                    className="text-[10px] font-bold text-[#9a721f] hover:underline shrink-0 cursor-pointer"
-                  >
-                    Manual Edit
-                  </button>
-                )}
               </div>
             </div>
 
